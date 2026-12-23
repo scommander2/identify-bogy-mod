@@ -2,7 +2,7 @@
 
 Source: `doc/claude_design.txt`. Last updated: 2026-12-23.
 
-**Goal:** a client that listens on UDP (port 13303 by default, changed with `-port`) and shows each DCS contact's type, bearing, range, altitude, IFF and coalition (my side or the other side). It can also read them aloud.
+**Goal:** a client that listens on UDP (port 13303 by default, changed with `-port`) and shows each DCS contact's type, bearing, range, altitude, IFF and coalition (blue or red). It can also read them aloud.
 
 ## Design
 
@@ -19,7 +19,7 @@ Source: `doc/claude_design.txt`. Last updated: 2026-12-23.
 - **Dedicated server mode** (`forward`, `port` and `players` in the config): measures from each player listed in the config and sends to that player's client.
 - **Message format:** one JSON datagram per contact; see `doc/protocol.md`.
 - **Build:** `./build.sh`, which tests and compiles in Docker containers. Tests and platform builds run in parallel.
-- **Package:** `dist/id_bogy.zip`, made by `./build.sh` after all tests pass. It holds the clients, DCS scripts, installation guide and open-source licenses, without the tester, source code or build scripts. The whole `dist` folder is listed in `.gitignore`.
+- **Package:** `dist/id_bogy.zip`, made by `./build.sh` after all tests pass. It holds the clients, DCS scripts, installation guide and `licenses.txt` (the MIT license of id_bogy from `LICENSE`, copyright notices for DCS World, Windows and Ubuntu, and the open-source licenses), without the tester, source code or build scripts. The whole `dist` folder is listed in `.gitignore`.
 - **Installation:** see `doc/installation.md`.
 
 ## Status
@@ -28,7 +28,7 @@ Source: `doc/claude_design.txt`. Last updated: 2026-12-23.
 - [x] Window display, with text mode as the fallback, on Linux
 - [x] Client `-port` option
 - [x] Client accepts data from other PCs by default
-- [x] Coalition shown as red or blue, my side or other side
+- [x] Coalition identified by the DCS script and shown as blue or red
 - [x] Range filter (`-range`)
 - [x] Spoken contacts (`-speak`) on Linux
 - [x] Spoken updates when a contact changes noticeably
@@ -42,6 +42,8 @@ Source: `doc/claude_design.txt`. Last updated: 2026-12-23.
 - [x] SPECIAL options page (forwarding on/off, address, hostname, port), tested outside DCS
 - [x] README, protocol document and installation guide
 - [x] Zip package for users
+- [x] id_bogy under the MIT license
+- [x] Copyright notices for Eagle Dynamics, Microsoft and Canonical (Ubuntu) in `licenses.txt`
 - [x] Container build producing `dist/windows` and `dist/linux`
 - [x] Linux client run on Ubuntu and CentOS images
 - [x] Export script and client tested together

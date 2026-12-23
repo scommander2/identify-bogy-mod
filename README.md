@@ -11,6 +11,7 @@ Windows or Linux, or in text mode where no window can be opened. A Lua script in
 - **Install:** see [doc/installation.md](doc/installation.md).
 - **Message format:** see [doc/protocol.md](doc/protocol.md).
 - **Plan and status:** see [doc/project_plan.md](doc/project_plan.md).
+- **License:** MIT, see [LICENSE](LICENSE).
 
 The client address and port are set in DCS under Options > SPECIAL > Id_Bogy, where forwarding can also be turned off.
 

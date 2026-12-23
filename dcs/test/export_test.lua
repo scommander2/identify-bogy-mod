@@ -69,6 +69,16 @@ local _, again = receiveAll()
 assert(again == 3, "no recovery after restart")
 LuaExportStop()
 
+-- Red and blue are identified even when our own side is not known.
+own.CoalitionID = nil
+LuaExportStart()
+LuaExportAfterNextFrame()
+LuaExportStop()
+local sides = receiveAll()
+own.CoalitionID = 2
+assert(sides["2"]:find('"iff":"unknown","coalition":"red"', 1, true), "red not identified")
+assert(sides["3"]:find('"iff":"unknown","coalition":"blue"', 1, true), "blue not identified")
+
 -- The address saved by the SPECIAL page is used from the next mission start.
 local function setOption(text)
     local f = assert(io.open(saved .. "/Config/options.lua", "w"))

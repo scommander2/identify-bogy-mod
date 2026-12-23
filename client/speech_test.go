@@ -12,9 +12,9 @@ import (
 
 func TestPhrase(t *testing.T) {
 	cases := map[string]Contact{
-		"MiG-29S, bearing 0 4 7, range 22.4 miles, altitude 18520 feet, hostile, red, other side": {
+		"MiG-29S, bearing 0 4 7, range 22.4 miles, altitude 18520 feet, hostile, red": {
 			Type: "MiG-29S", Bearing: 47.3, Range: 22.44, Altitude: 18519.6, IFF: "hostile", Coalition: "red"},
-		"F-16C 50, bearing 0 0 0, range 1.2 miles, altitude 0 feet, friendly, blue, my side": {
+		"F-16C 50, bearing 0 0 0, range 1.2 miles, altitude 0 feet, friendly, blue": {
 			Type: "F-16C_50", Bearing: 359.7, Range: 1.2, Altitude: -0.3, IFF: "friendly", Coalition: "blue"},
 		"Yak-40, bearing 1 8 0, range 0.3 miles, altitude 90 feet, neutral": {
 			Type: "Yak-40", Bearing: 180, Range: 0.3, Altitude: 90, IFF: "neutral", Coalition: "neutral"},

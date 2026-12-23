@@ -33,9 +33,17 @@ COPY --from=client-test /passed /checks/client
 COPY --from=build-linux /out/ /out/
 COPY --from=build-windows /out/ /out/
 
-# Notices of the open-source software that is compiled into the client.
+# The license of id_bogy, copyrights of DCS World and the operating systems, then notices of the open-source software compiled into the client.
 FROM source AS licenses
-RUN { echo "id_bogy contains the following open-source software."; \
+COPY LICENSE /LICENSE
+RUN { printf '===== id_bogy =====\n\n'; cat /LICENSE; \
+      printf '\n===== DCS World, Windows and Ubuntu =====\n\n'; \
+      echo "DCS World: Copyright (c) Eagle Dynamics. All rights reserved."; \
+      echo "Windows: Copyright (c) Microsoft Corporation. All rights reserved."; \
+      echo "Ubuntu: Copyright (c) Canonical Ltd. All rights reserved."; \
+      echo "id_bogy is an unofficial add-on for DCS World. It is not made or endorsed by any of these companies,"; \
+      echo "and this package contains none of their software."; \
+      printf '\nid_bogy contains the following open-source software.\n'; \
       printf '\n===== Go %s =====\n\n' "$(go env GOVERSION)"; cat "$(go env GOROOT)/LICENSE"; \
       for os in windows linux; do \
         GOOS=$os go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' .; \

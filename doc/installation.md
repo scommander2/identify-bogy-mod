@@ -10,7 +10,7 @@ Unpack `id_bogy.zip` first. It contains:
 | `linux/id_bogy` | client for Linux |
 | `dcs/` | export script and options page for DCS |
 | `installation.md` | this guide |
-| `licenses.txt` | licenses of the open-source software in the client |
+| `licenses.txt` | the MIT license of id_bogy, copyright notices for DCS World, Windows and Ubuntu, and licenses of the open-source software in the client |
 
 ## Dependencies
 
@@ -110,7 +110,7 @@ Start the client with `-speak`:
     id_bogy.exe -speak
 
 Contacts are read through the default audio device, for example "MiG-29S, bearing 0 4 7,
-range 22.4 miles, altitude 18520 feet, hostile, red, other side". These are the values in the table, in
+range 22.4 miles, altitude 18520 feet, hostile, red". These are the values in the table, in
 the same order, at the moment the reading starts. A contact is read out:
 
 - when it appears, or when its IFF changes;

@@ -19,20 +19,21 @@ Project - DCS identify bogy mod
     - an parameter to enable the client reads out information via its running system default audio/sound with combinations:
       = an option to switch the male or female voice.
       = read out if the bogy has an update.
-      = read out for the combinations of collations in neutal, friendly, hostile, unknown. Defaul is for all.
+      = read out for the combinations of coalitions in neutal, friendly, hostile, unknown. Defaul is for all.
       = read out trying to match the current display as possible.
-6.  generate the necessay scripts for DCS (either standalone or dedicate server) in order to export all bogy contact information. And, create an entry called "Id_Bogy" under the DCS Config->SPECAL with the following configurations:
+6.  generate the necessay scripts for DCS (either standalone or dedicate server) in order to export all bogy contact information. And, create an entry called "Id_Bogy" under the DCS Options->SPECAL with the following configurations:
     - it allows a user to specifiy the client IP address or hostname, and change the UDP port number other than "13303".
-    - the script should able to identify the coalition in either my side or another side.
+    - the script should able to identify the coalitions in the blue or red side.
     - an option to forward the UDP traffic or not.
 7.  the tester have the following parameter configurations:
     - to simulate DCS for sending the UDP traffic over the client.
-    - default is random for bogy type, number, collation.
+    - default is random for bogy type, number, coalition.
     - specify number of bogies.
-    - specify the combinations of collations in neutal, friendly, hostile, unknown. Defaul is for all.
+    - specify the combinations of coalitions in neutal, friendly, hostile, unknown. Defaul is for all.
 8.  packaging:
     - provide the installation guide for Windows/Linux, included dependencies to support the runtime environment.
     - files in the package without the tester, the source codes, the build scripts.  
+    - licenses.txt: add a copyright with Eagle Dynamics, Windows OS with Microsoft, Ubuntu OS with Ubuntu, this mod is based on the MIT licens. 
     - the format the packaging is a zip file.
 9.  the "dist" directory included package file should be recorded in the git ignore file.
 10. generate the project plan file in markdown format and save it under the "doc" directory, update it if the project plan file exixts.

@@ -135,7 +135,7 @@ func hasUpdate(last report, c Contact, now time.Time) bool {
 
 // Phrase is what is read out for a contact: the values in the table, in the order
 // of its columns. For example "MiG-29S, bearing 0 4 7, range 22.4 miles, altitude
-// 18520 feet, hostile, red, other side".
+// 18520 feet, hostile, red".
 func Phrase(c Contact) string {
 	parts := []string{
 		strings.ReplaceAll(nameText(c), "_", " "),

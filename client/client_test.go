@@ -62,7 +62,7 @@ func TestStoreSortsUpdatesAndExpires(t *testing.T) {
 func TestRender(t *testing.T) {
 	cs := []Contact{{Type: "Su-27", Bearing: 359.7, IFF: "hostile", Coalition: "red"}, {Type: "HIDDEN", IFF: "unknown"}}
 	out := renderText(buildLines(cs, RangeFilter{}, 3, 1, "addr", "voice on"))
-	for _, want := range []string{"Su-27", " 000 ", "HOSTILE", "RED, other side", "voice on", "and 1 more", "bad packets: 3"} {
+	for _, want := range []string{"Su-27", " 000 ", "HOSTILE   RED\x1b", "voice on", "and 1 more", "bad packets: 3"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in %q", want, out)
 		}

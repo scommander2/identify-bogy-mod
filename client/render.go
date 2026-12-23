@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// tableWidth is the longest line of the table, in characters.
+// tableWidth is the longest line of the display, in characters.
 const tableWidth = 79
 
 // line is one line of the display. The tail is drawn in the colour for iff.
@@ -64,17 +64,9 @@ func rangeText(c Contact) string { return fmt.Sprintf("%.1f", c.Range) }
 
 func altitudeText(c Contact) string { return fmt.Sprintf("%d", int(math.Round(c.Altitude))) }
 
-// coalitionText names the coalition and whose side it is on, such as "RED, other side".
-func coalitionText(c Contact) string {
-	text := strings.ToUpper(c.Coalition)
-	switch c.IFF {
-	case "friendly":
-		text += ", my side"
-	case "hostile":
-		text += ", other side"
-	}
-	return text
-}
+// coalitionText names the coalition, such as "RED". The IFF column tells whether
+// that is the player's own side.
+func coalitionText(c Contact) string { return strings.ToUpper(c.Coalition) }
 
 var ansiColour = map[string]string{
 	"hostile":  "\x1b[31m",

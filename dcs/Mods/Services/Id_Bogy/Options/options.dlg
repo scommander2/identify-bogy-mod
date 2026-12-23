@@ -1,0 +1,119 @@
+-- DCS links a widget to an option by name: option "clientHost" in optionsDb.lua
+-- is edited by the widget "clientHostEditBox", and a check box ends in "Checkbox".
+
+local leftMargin = 56
+local width = 850
+local labelWidth = 260
+
+local TitleSkin = {
+    ["params"] = { ["name"] = "staticOptionsTitleSkin" },
+    ["states"] = { ["released"] = { [1] = { ["text"] = { ["horzAlign"] = { ["type"] = "min" } } } } },
+}
+local LabelSkin = {
+    ["params"] = { ["name"] = "staticOptionsCaptionSkin" },
+    ["states"] = { ["released"] = { [1] = { ["text"] = { ["horzAlign"] = { ["type"] = "min" } } } } },
+}
+local HelpSkin = {
+    ["params"] = { ["name"] = "staticSkin2" },
+    ["states"] = { ["released"] = { [1] = { ["text"] = {
+        ["fontSize"] = 10,
+        ["horzAlign"] = { ["type"] = "min" },
+    } } } },
+}
+local EditBoxSkin = {
+    ["params"] = { ["name"] = "editBoxSkin_login" },
+}
+
+local CheckBoxSkin = {
+    ["params"] = { ["name"] = "checkBoxSkin_options" },
+}
+
+local function static(text, skin, x, y, w, h)
+    return {
+        ["type"] = "Static",
+        ["skin"] = skin,
+        ["params"] = {
+            ["bounds"] = { ["x"] = x, ["y"] = y, ["w"] = w, ["h"] = h },
+            ["enabled"] = true,
+            ["text"] = text,
+            ["tooltip"] = "",
+            ["visible"] = true,
+            ["zindex"] = 0,
+        },
+    }
+end
+
+local function editBox(x, y, w, tabOrder)
+    return {
+        ["type"] = "EditBox",
+        ["skin"] = EditBoxSkin,
+        ["params"] = {
+            ["acceptDecimalPoint"] = false,
+            ["bounds"] = { ["x"] = x, ["y"] = y, ["w"] = w, ["h"] = 20 },
+            ["enabled"] = true,
+            ["multiline"] = false,
+            ["numeric"] = false,
+            ["password"] = false,
+            ["readOnly"] = false,
+            ["tabOrder"] = tabOrder,
+            ["text"] = "",
+            ["textWrapping"] = false,
+            ["tooltip"] = "",
+            ["visible"] = true,
+            ["zindex"] = 0,
+        },
+    }
+end
+
+dialog = {
+    ["type"] = "Window",
+    ["skin"] = { ["params"] = { ["name"] = "windowSkin" } },
+    ["params"] = {
+        ["bounds"] = { ["x"] = 0, ["y"] = 0, ["w"] = 1135, ["h"] = 851 },
+        ["draggable"] = true,
+        ["enabled"] = true,
+        ["hasCursor"] = true,
+        ["lockFlow"] = false,
+        ["modal"] = false,
+        ["text"] = "dialog",
+        ["zOrder"] = 1,
+    },
+    ["children"] = {
+        ["containerPlugin"] = {
+            ["type"] = "Panel",
+            ["skin"] = { ["params"] = { ["name"] = "panelSkin" } },
+            ["params"] = {
+                ["bounds"] = { ["x"] = 0, ["y"] = 0, ["w"] = 974, ["h"] = 600 },
+                ["enabled"] = true,
+                ["text"] = "",
+                ["tooltip"] = "",
+                ["visible"] = true,
+                ["zindex"] = 2,
+            },
+            ["children"] = {
+                ["idBogyTitleLabel"] = static("$ID_BOGY_TITLE", TitleSkin, leftMargin, 30, width, 24),
+                ["forwardEnabledCheckbox"] = {
+                    ["type"] = "CheckBox",
+                    ["skin"] = CheckBoxSkin,
+                    ["params"] = {
+                        ["bounds"] = { ["x"] = leftMargin, ["y"] = 80, ["w"] = width, ["h"] = 20 },
+                        ["enabled"] = true,
+                        ["state"] = true,
+                        ["tabOrder"] = 0,
+                        ["text"] = "$ID_BOGY_FORWARD",
+                        ["tooltip"] = "",
+                        ["visible"] = true,
+                        ["zindex"] = 0,
+                    },
+                },
+                ["forwardHelpLabel"] = static("$ID_BOGY_FORWARD_INFO", HelpSkin, leftMargin, 104, width, 40),
+                ["clientHostLabel"] = static("$ID_BOGY_CLIENT_HOST", LabelSkin, leftMargin, 160, labelWidth, 20),
+                ["clientHostEditBox"] = editBox(leftMargin + labelWidth, 160, 320, 1),
+                ["clientHostHelpLabel"] = static("$ID_BOGY_CLIENT_HOST_INFO", HelpSkin, leftMargin, 186, width, 40),
+                ["clientPortLabel"] = static("$ID_BOGY_CLIENT_PORT", LabelSkin, leftMargin, 240, labelWidth, 20),
+                ["clientPortEditBox"] = editBox(leftMargin + labelWidth, 240, 100, 2),
+                ["clientPortHelpLabel"] = static("$ID_BOGY_CLIENT_PORT_INFO", HelpSkin, leftMargin, 266, width, 40),
+            },
+        },
+    },
+}

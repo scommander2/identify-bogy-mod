@@ -1,0 +1,60 @@
+# BuildKit runs the test and build stages in parallel. "artifact" needs all of
+# them, so nothing reaches dist/ unless every test passes.
+FROM alpine:3.22 AS export-test
+RUN apk add --no-cache lua5.1 lua5.1-socket
+WORKDIR /dcs
+COPY dcs/ .
+RUN lua5.1 test/options_test.lua && lua5.1 test/export_test.lua && touch /passed
+
+FROM golang:1.27.1 AS source
+WORKDIR /src
+COPY client/go.mod client/go.sum ./
+RUN go mod download
+COPY client/ .
+# No cgo: the Linux binary is static, so it does not depend on the distro's glibc.
+# Three stages compile at once, so limit each one to a few CPUs.
+ENV CGO_ENABLED=0 GOARCH=amd64 GOFLAGS=-p=3
+
+FROM source AS client-test
+RUN --mount=type=cache,target=/root/.cache/go-build go vet ./... && go test ./... && touch /passed
+
+FROM source AS build-linux
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/linux/ . ./tools/fakesender
+
+FROM source AS build-windows
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    GOOS=windows go vet ./... && \
+    GOOS=windows go build -trimpath -ldflags="-s -w" -o /out/windows/ . ./tools/fakesender
+
+FROM alpine:3.22 AS collect
+COPY --from=export-test /passed /checks/export
+COPY --from=client-test /passed /checks/client
+COPY --from=build-linux /out/ /out/
+COPY --from=build-windows /out/ /out/
+
+# Notices of the open-source software that is compiled into the client.
+FROM source AS licenses
+RUN { echo "id_bogy contains the following open-source software."; \
+      printf '\n===== Go %s =====\n\n' "$(go env GOVERSION)"; cat "$(go env GOROOT)/LICENSE"; \
+      for os in windows linux; do \
+        GOOS=$os go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' .; \
+      done | sort -u | while read -r path version dir; do \
+        printf '\n===== %s %s =====\n\n' "$path" "$version"; cat "$dir/LICENSE" || exit 1; \
+      done; } > /licenses.txt
+
+# The zip for users. It takes named files only: no tester, source code or build scripts.
+FROM alpine:3.22 AS package
+RUN apk add --no-cache zip
+WORKDIR /pkg/id_bogy
+COPY --from=collect /out/windows/id_bogy.exe windows/
+COPY --from=collect /out/linux/id_bogy linux/
+COPY dcs/Scripts dcs/Scripts
+COPY dcs/Mods dcs/Mods
+COPY doc/installation.md .
+COPY --from=licenses /licenses.txt .
+RUN cd /pkg && zip -qr /id_bogy.zip id_bogy
+
+FROM scratch AS artifact
+COPY --from=collect /out/ /
+COPY --from=package /id_bogy.zip /

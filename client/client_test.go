@@ -61,11 +61,14 @@ func TestStoreSortsUpdatesAndExpires(t *testing.T) {
 
 func TestRender(t *testing.T) {
 	cs := []Contact{{Type: "Su-27", Bearing: 359.7, IFF: "hostile", Coalition: "red"}, {Type: "HIDDEN", IFF: "unknown"}}
-	out := renderText(buildLines(cs, RangeFilter{}, 3, 1, "addr", "voice on"))
+	out := renderText(buildLines(cs, RangeFilter{}, 1, statusText("addr", 2, 3), "voice on"))
 	for _, want := range []string{"Su-27", " 000 ", "HOSTILE   RED\x1b", "voice on", "and 1 more", "bad packets: 3"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in %q", want, out)
 		}
+	}
+	if out := renderText(buildLines(cs, RangeFilter{}, 1, "", "")); strings.Contains(out, "bad packets") {
+		t.Error("status shown outside the menu")
 	}
 	if strings.Contains(out, "HIDDEN") {
 		t.Error("row limit ignored")

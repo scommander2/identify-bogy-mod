@@ -30,7 +30,7 @@ func (p speechProgram) command(gender, text string) []string {
 
 // newVoice uses the first speech program found on the system. gender is "male",
 // "female" or "" for the program's default voice.
-func newVoice(gender string) (func(context.Context, string) error, error) {
+func newVoice(gender string) (sayFunc, error) {
 	for _, p := range speechPrograms {
 		path, err := exec.LookPath(p.name)
 		if err != nil {

@@ -17,7 +17,7 @@ UDP, port 13303 by default. One JSON object per datagram, one datagram per conta
 | `iff` | `friendly`, `hostile`, `neutral` or `unknown`: friendly is the player's own side, hostile is the other side |
 | `coalition` | `red`, `blue`, `neutral` or `unknown`. Optional; missing means `unknown` |
 
-All other fields are required. The client counts invalid datagrams as "bad packets" and ignores them.
+All other fields are required. The client counts invalid datagrams as "bad packets" (menu, Status) and ignores them.
 There is no "contact lost" message: a contact not updated for 5 seconds is removed.
 
 `iff` compares DCS coalitions. It does not simulate a transponder.

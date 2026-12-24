@@ -16,7 +16,7 @@ func TestPaint(t *testing.T) {
 		rows := 0
 		err := p.paint(img, func(maxRows int) []line {
 			rows = maxRows
-			return buildLines(contacts, RangeFilter{}, 0, maxRows, "0.0.0.0:13303", "voice on")
+			return buildLines(contacts, RangeFilter{}, maxRows, "", "voice on")
 		})
 		if err != nil || rows < 1 {
 			t.Fatalf("%v: rows %d, %v", size, rows, err)

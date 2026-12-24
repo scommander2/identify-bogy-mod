@@ -80,24 +80,43 @@ func TestAnnouncerSpeaksOnceAndReportsFailure(t *testing.T) {
 
 func TestHasUpdate(t *testing.T) {
 	t0 := time.Now()
-	old := Contact{IFF: "hostile", Bearing: 350, Range: 40, Altitude: 20000}
+	old := Contact{Type: "Su-27", IFF: "hostile", Bearing: 350, Range: 40, Altitude: 20000}
 	with := func(change func(*Contact)) Contact { c := old; change(&c); return c }
 	for name, c := range map[string]struct {
 		contact Contact
 		after   time.Duration
+		every   time.Duration
 		want    bool
 	}{
-		"unchanged":        {old, time.Hour, false},
-		"closer":           {with(func(c *Contact) { c.Range = 35 }), 15 * time.Second, true},
-		"too soon":         {with(func(c *Contact) { c.Range = 35 }), 14 * time.Second, false},
-		"slightly closer":  {with(func(c *Contact) { c.Range = 35.1 }), time.Hour, false},
-		"across north":     {with(func(c *Contact) { c.Bearing = 10 }), time.Minute, true},
-		"small turn north": {with(func(c *Contact) { c.Bearing = 9 }), time.Hour, false},
-		"climbed":          {with(func(c *Contact) { c.Altitude = 23000 }), time.Minute, true},
-		"friendly":         {with(func(c *Contact) { c.IFF = "friendly"; c.Range = 5 }), time.Hour, true},
+		"realtime, unchanged":  {old, 0, realtime, true},
+		"interval, too soon":   {with(func(c *Contact) { c.Range = 5 }), 19 * time.Second, 20 * time.Second, false},
+		"interval, unchanged":  {old, 20 * time.Second, 20 * time.Second, true},
+		"change, unchanged":    {old, time.Hour, onChange, false},
+		"change, closer":       {with(func(c *Contact) { c.Range = 35 }), 0, onChange, true},
+		"change, slightly":     {with(func(c *Contact) { c.Range = 35.1 }), time.Hour, onChange, false},
+		"change, across north": {with(func(c *Contact) { c.Bearing = 10 }), 0, onChange, true},
+		"change, small turn":   {with(func(c *Contact) { c.Bearing = 9 }), time.Hour, onChange, false},
+		"change, climbed":      {with(func(c *Contact) { c.Altitude = 23000 }), 0, onChange, true},
+		"change, coalition":    {with(func(c *Contact) { c.Coalition = "red" }), 0, onChange, true},
+		"change, type":         {with(func(c *Contact) { c.Type = "Su-30" }), 0, onChange, true},
 	} {
-		if got := hasUpdate(report{old, t0}, c.contact, t0.Add(c.after)); got != c.want {
+		if got := hasUpdate(report{old, t0}, c.contact, t0.Add(c.after), c.every); got != c.want {
 			t.Errorf("%s: got %v", name, got)
+		}
+	}
+}
+
+func TestParseUpdate(t *testing.T) {
+	for text, want := range map[string]time.Duration{
+		"": 30 * time.Second, "Realtime": realtime, "change": onChange, "10s": 10 * time.Second, "45": 45 * time.Second, "2m": 2 * time.Minute, "1h": time.Hour,
+	} {
+		if got, err := ParseUpdate(text); err != nil || got != want {
+			t.Errorf("%q: got %v, %v", text, got, err)
+		}
+	}
+	for _, text := range []string{"0", "0s", "-5s", "1.5s", "500ms", "2h", "often"} {
+		if _, err := ParseUpdate(text); err == nil {
+			t.Errorf("accepted %q", text)
 		}
 	}
 }
@@ -155,7 +174,7 @@ func TestSpeakIFF(t *testing.T) {
 // What is read out must be what the table shows.
 func TestSpeechMatchesDisplay(t *testing.T) {
 	c := Contact{Type: "MiG-29S", Bearing: 47.6, Range: 22.46, Altitude: 18519.6, IFF: "hostile", Coalition: "red"}
-	lines := buildLines([]Contact{c}, RangeFilter{}, 0, 9, "", "")
+	lines := buildLines([]Contact{c}, RangeFilter{}, 9, "", "")
 	row := lines[len(lines)-1]
 	want := strings.Fields(strings.ToLower(strings.ReplaceAll(row.text+row.tail, ",", "")))
 	said := strings.ReplaceAll(strings.ToLower(Phrase(c)), "0 4 8", "048")

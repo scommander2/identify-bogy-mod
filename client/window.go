@@ -11,7 +11,9 @@ import (
 	"golang.org/x/image/font/gofont/gomono"
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/fixed"
+	"golang.org/x/mobile/event/key"
 	"golang.org/x/mobile/event/lifecycle"
+	"golang.org/x/mobile/event/mouse"
 	"golang.org/x/mobile/event/paint"
 	"golang.org/x/mobile/event/size"
 )
@@ -19,6 +21,7 @@ import (
 var (
 	windowBackground = color.RGBA{16, 24, 30, 255}
 	windowText       = color.RGBA{215, 225, 230, 255}
+	windowSelected   = color.RGBA{45, 75, 95, 255}
 	windowColour     = map[string]color.RGBA{
 		"hostile":  {255, 95, 85, 255},
 		"friendly": {90, 220, 125, 255},
@@ -32,16 +35,16 @@ type refresh struct{}
 // runWindow shows the display in a window until the user closes it. An error
 // means that no window could be opened, for example without a desktop. opened is
 // called once the window exists. lines must return at most the given number of
-// contacts.
-func runWindow(opened func(), lines func(maxRows int) []line) error {
+// contacts. press receives the keys for the menu.
+func runWindow(opened func(), lines func(maxRows int) []line, press func(rune)) error {
 	var result error
-	driverMain(func(s screen.Screen) { result = windowLoop(s, opened, lines) })
+	driverMain(func(s screen.Screen) { result = windowLoop(s, opened, lines, press) })
 	return result
 }
 
-func windowLoop(s screen.Screen, opened func(), lines func(int) []line) error {
+func windowLoop(s screen.Screen, opened func(), lines func(int) []line, press func(rune)) error {
 	// The size asked for, until a size event gives the real one.
-	bounds := image.Point{X: 900, Y: 520}
+	bounds := image.Point{X: 900, Y: 640}
 	w, err := s.NewWindow(&screen.NewWindowOptions{Width: bounds.X, Height: bounds.Y, Title: "id_bogy"})
 	if err != nil {
 		return err
@@ -81,6 +84,17 @@ func windowLoop(s screen.Screen, opened func(), lines func(int) []line) error {
 		case size.Event:
 			bounds = e.Size()
 		case paint.Event, refresh:
+		case key.Event:
+			k := windowKey(e)
+			if k == 0 {
+				continue
+			}
+			press(k)
+		case mouse.Event:
+			if e.Button != mouse.ButtonLeft || e.Direction != mouse.DirPress {
+				continue
+			}
+			p.click(int(e.X), int(e.Y))
 		default:
 			continue
 		}
@@ -105,11 +119,38 @@ func windowLoop(s screen.Screen, opened func(), lines func(int) []line) error {
 	}
 }
 
+// windowKey gives the key for the menu, or 0 to ignore the event.
+func windowKey(e key.Event) rune {
+	if e.Direction == key.DirRelease || e.Modifiers&(key.ModControl|key.ModAlt|key.ModMeta) != 0 {
+		return 0
+	}
+	switch e.Code {
+	case key.CodeUpArrow:
+		return keyUp
+	case key.CodeDownArrow:
+		return keyDown
+	case key.CodeLeftArrow:
+		return keyLeft
+	case key.CodeRightArrow:
+		return keyRight
+	case key.CodeReturnEnter, key.CodeKeypadEnter:
+		return keyEnter
+	case key.CodeEscape:
+		return keyEscape
+	case key.CodeDeleteBackspace:
+		return keyBackspace
+	}
+	return max(e.Rune, 0)
+}
+
 // painter draws the display, with the text sized to fit the table in the width.
 type painter struct {
 	font *opentype.Font
 	face font.Face
 	size float64
+
+	shown                       []line // as last drawn, for clicks
+	margin, lineHeight, advance int
 }
 
 func (p *painter) paint(dst *image.RGBA, lines func(maxRows int) []line) error {
@@ -139,8 +180,13 @@ func (p *painter) paint(dst *image.RGBA, lines func(maxRows int) []line) error {
 
 	draw.Draw(dst, bounds, image.NewUniform(windowBackground), image.Point{}, draw.Src)
 	d := font.Drawer{Dst: dst, Face: p.face}
+	p.shown, p.margin, p.lineHeight, p.advance = lines(rows), margin, lineHeight, advance
 	y := margin/2 + int(size)
-	for _, l := range lines(rows) {
+	for i, l := range p.shown {
+		if l.selected {
+			bar := image.Rect(margin, p.top(i), margin+len(l.text)*advance, p.top(i+1))
+			draw.Draw(dst, bar, image.NewUniform(windowSelected), image.Point{}, draw.Src)
+		}
 		d.Dot = fixed.P(margin, y)
 		d.Src = image.NewUniform(windowText)
 		d.DrawString(l.text)
@@ -151,4 +197,18 @@ func (p *painter) paint(dst *image.RGBA, lines func(maxRows int) []line) error {
 		y += lineHeight
 	}
 	return nil
+}
+
+// top is the upper edge of a line, leaving room below the letters.
+func (p *painter) top(i int) int { return p.margin/2 + i*p.lineHeight }
+
+// click passes a mouse click to the line it is on.
+func (p *painter) click(x, y int) {
+	if p.lineHeight == 0 || x < p.margin || y < p.margin/2 {
+		return
+	}
+	i := (y - p.margin/2) / p.lineHeight
+	if i < len(p.shown) && p.shown[i].click != nil {
+		p.shown[i].click((x - p.margin) / p.advance)
+	}
 }

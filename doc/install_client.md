@@ -14,7 +14,7 @@ Unpack `id_bogy.zip` first. The client is `windows/id_bogy.exe` or `linux/id_bog
 | Window on Linux | A desktop: X11, or Wayland with XWayland (included in Ubuntu and CentOS desktops). Without one, the client uses text mode. |
 | Spoken contacts (`-speak`) | Windows: nothing, it uses the voice included in Windows. Linux: `espeak-ng`, see section 2. |
 
-UDP port 13303 must be free on this PC, or choose another: see section 3.
+UDP port 13303 must be free on this PC, or choose another: see section 4.
 
 ## 1. Windows 10/11
 
@@ -52,7 +52,31 @@ To hear contacts read aloud, install a speech program and add `-speak`:
 
 `espeak` or `spd-say` is used instead if `espeak-ng` is not installed.
 
-## 3. Use another port (optional)
+## 3. Change settings while it runs
+
+Press `M` to open the menu, or click `[M] Menu` in the window. Changes apply at once, to the table and to speech.
+
+| Setting | Choices |
+|---|---|
+| UDP port | 1 to 65535. Set the same port in DCS. If the new port cannot be used, the old one stays in use. |
+| Show contacts | all ranges; within or beyond a limit; between or outside two limits |
+| Read aloud | on or off |
+| Voice | system default, male or female |
+| Report | realtime, at an interval that you set in seconds, or on change; see section 5 |
+| Read hostile, unknown, neutral, friendly | on or off for each. At least one stays on. |
+
+The **Status** line in the menu shows the address and port the client listens on, the number of contacts in the table, and
+"bad packets": data it received but could not read.
+
+- **Keyboard:** Up and Down choose a setting, Left and Right change it. For a number you can also type it and
+  press Enter. `M` or Escape closes the menu.
+- **Mouse (window only):** click `<` or `>` to change a setting.
+
+Settings that do not apply are hidden: the limits while all ranges are shown, and the speech settings while reading aloud is off.
+The menu does not save anything. To start with the same settings every time, use the options in the next sections,
+for example in a Windows shortcut.
+
+## 4. Use another port (optional)
 
 The port is 13303 unless you change it. To use 14000, for example:
 
@@ -60,7 +84,7 @@ The port is 13303 unless you change it. To use 14000, for example:
 
 Set the same port in DCS (see `install_dcs_script.md`), and use it in any firewall and router rules too.
 
-## 4. Spoken contacts (optional)
+## 5. Spoken contacts (optional)
 
 Start the client with `-speak`:
 
@@ -71,8 +95,18 @@ range 22.4 miles, altitude 18520 feet, hostile, red". These are the values in th
 the same order, at the moment the reading starts. A contact is read out:
 
 - when it appears, or when its IFF changes;
-- as an "Update", when it has moved 5 nm in range, 20 degrees in bearing or 3000 feet in altitude since
-  it was last read out. This happens at most every 15 seconds per contact.
+- again as an "Update". By default, each contact is repeated every 30 seconds.
+
+There are three types of report. Choose one with `-speak-update`, which also turns speech on:
+
+| Option | Reads a contact again |
+|---|---|
+| `-speak-update realtime` | non-stop: the contacts are read in turn, always with their current values |
+| `-speak-update 10s` | every 10 seconds, changed or not; 1 to 3600 seconds |
+| `-speak-update change` | only when its information has changed: 5 nm in range, 20 degrees in bearing, 3000 feet in altitude, or its type or coalition |
+
+One contact is read at a time, so with many contacts an interval can take longer than you set. `change` is the
+quietest.
 
 New contacts come before updates, and are read from the top of the table down. The client shows `voice on`, or
 the reason speech failed.
@@ -94,7 +128,7 @@ Without it, the system's default voice is used. On Windows, a voice of that kind
 US English includes both. If the client shows `no female voice is installed` or similar, add one in
 Windows Settings under Time & Language > Speech.
 
-## 5. Filter by range (optional)
+## 6. Filter by range (optional)
 
 All contacts are shown unless you add `-range`, in nautical miles:
 
@@ -108,7 +142,7 @@ All contacts are shown unless you add `-range`, in nautical miles:
 The filter applies to spoken contacts too. A contact is read out when it first comes into the chosen
 range. If it leaves and comes back, it is read again only if it has an update.
 
-## 6. Check it
+## 7. Check it
 
 Install the export script, start the client, then fly a mission containing other aircraft. They should
 appear within a second.
@@ -116,7 +150,8 @@ appear within a second.
 ## No contacts?
 
 - If you use `-range`, the client shows how many contacts it hides.
-- The client and DCS must use the same port.
+- Open the menu and look at Status: the port must be the same as in DCS. If "bad packets" goes up, something else is
+  sending to that port.
 - If DCS runs on another PC or a server, check the firewall on this PC.
 - "Cannot listen" means the port is in use, usually by another copy of the client.
 - Contacts you do not expect: any PC that can reach the port can send data. Start the client with

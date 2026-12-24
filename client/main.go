@@ -22,9 +22,10 @@ func main() {
 	speak := flag.Bool("speak", false, "read contacts aloud through the system audio")
 	gender := flag.String("voice", "", "male or female voice; turns on -speak (default: the system's own voice)")
 	speakIFF := flag.String("speak-iff", "", "kinds of contact to read aloud, such as hostile,unknown; turns on -speak (default all)")
+	speakUpdate := flag.String("speak-update", "", "when to read a contact again: realtime (non-stop), an interval such as 30s, or change (only after a noticeable change); turns on -speak (default 30s)")
 	rangeText := flag.String("range", "", "nautical miles to show, such as 40 or 10-40; out:40 or out:10-40 hides them (default all ranges)")
 	flag.Parse()
-	if *gender != "" || *speakIFF != "" {
+	if *gender != "" || *speakIFF != "" || *speakUpdate != "" {
 		*speak = true
 	}
 	if flag.NArg() > 0 || (*gender != "" && *gender != "male" && *gender != "female") || *expiry <= 0 || *rows < 1 {
@@ -32,63 +33,77 @@ func main() {
 		os.Exit(2)
 	}
 
-	addr, err := listenAddress(*listen, *port)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(2)
+	if _, err := listenAddress(*listen, *port); err != nil {
+		fail(2, err)
 	}
 	filter, err := ParseRangeFilter(*rangeText)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(2)
+		fail(2, err)
 	}
 	iffs, err := iff.Parse("-speak-iff", *speakIFF)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(2)
+		fail(2, err)
 	}
-	voiceStatus := func() string { return "" }
-	var announcer *Announcer
-	if *speak {
-		say, err := newVoice(*gender)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-		announcer = NewAnnouncer(say, filter, iffs)
-		voiceStatus = announcer.Status
-	}
-	conn, err := net.ListenPacket("udp4", addr)
+	every, err := ParseUpdate(*speakUpdate)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Cannot listen on %s: %v\nIs another copy of id_bogy already running?\n", addr, err)
+		fail(2, err)
+	}
+	var say sayFunc
+	if *speak {
+		if say, err = newVoice(*gender); err != nil {
+			fail(1, err)
+		}
+	}
+	store := NewStore(*expiry)
+	listener := &Listener{ip: *listen, store: store}
+	if err := listener.SetPort(*port); err != nil {
+		fmt.Fprintf(os.Stderr, "%v\nIs another copy of id_bogy already running?\n", err)
 		// Keep a double-clicked console window open long enough to read.
 		fmt.Fprint(os.Stderr, "Press Enter to close.")
 		fmt.Scanln()
 		os.Exit(1)
 	}
-	defer conn.Close()
-	if u, ok := conn.(*net.UDPConn); ok {
-		u.SetReadBuffer(1 << 20) // contacts arrive in bursts
-	}
+	defer listener.Close()
+	announcer := NewAnnouncer(say, filter, iffs)
+	announcer.SetUpdate(every)
+	go announcer.Run(store)
 
-	store := NewStore(*expiry)
-	go receive(conn, store)
-	if announcer != nil {
-		go announcer.Run(store)
-	}
-
+	menu := NewMenu(listener, announcer, newVoice, filter, *speak, *gender, iffs, every)
 	lines := func(maxRows int) []line {
 		contacts, rejected := store.Snapshot(time.Now())
-		return buildLines(contacts, filter, rejected, maxRows, conn.LocalAddr().String(), voiceStatus())
+		filter := menu.Filter()
+		status := statusText(listener.Addr(), len(filter.Apply(contacts)), rejected)
+		top := menu.Lines(status)
+		if !menu.disabled {
+			status = ""
+		}
+		return append(top, buildLines(contacts, filter, max(maxRows-len(top), 1), status, announcer.Status())...)
 	}
-	if !*text && runWindow(closeOwnConsole, lines) == nil {
+	if !*text && runWindow(closeOwnConsole, lines, menu.Key) == nil {
 		return // the user closed the window
 	}
+	runText(lines, menu, *rows)
+}
+
+// runText shows the display in the terminal until Ctrl+C.
+func runText(lines func(maxRows int) []line, menu *Menu, rows int) {
 	enableANSI()
+	keys, restore := readKeys()
+	defer restore()
+	menu.disabled = keys == nil
 	fmt.Print("\x1b[2J")
+	tick := time.NewTicker(500 * time.Millisecond)
+	defer tick.Stop()
 	for {
-		fmt.Print(renderText(lines(*rows)))
-		time.Sleep(500 * time.Millisecond)
+		fmt.Print(renderText(lines(textRows(rows))))
+		select {
+		case <-tick.C:
+		case k := <-keys:
+			if k == keyQuit {
+				return
+			}
+			menu.Key(k)
+		}
 	}
 }
 

@@ -3,6 +3,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"math"
@@ -55,27 +56,26 @@ type aircraft struct {
 	alt                      float64
 }
 
-// newAircraft makes count random aircraft of the given kinds. Each kind appears
-// at least once if there are enough aircraft.
-func newAircraft(count int, kinds []string) []aircraft {
-	own, other := "blue", "red"
-	if rand.IntN(2) == 0 {
-		own, other = other, own
-	}
+// newAircraft places the contacts at random, seen from a player on side own.
+func newAircraft(specs []spec, own, other string) []aircraft {
 	coalitions := map[string]string{"friendly": own, "hostile": other, "neutral": "neutral", "unknown": "unknown"}
 	firstID := 16777216 + rand.IntN(1000000) // a restart must not reuse the old contacts
-	order := rand.Perm(len(kinds))
-	list := make([]aircraft, count)
-	for i := range list {
-		kind := kinds[rand.IntN(len(kinds))]
-		if i < len(kinds) {
-			kind = kinds[order[i]]
-		}
+	list := make([]aircraft, len(specs))
+	for i, s := range specs {
+		// A type that is not in the list flies like a random one that is.
 		t := aircraftTypes[rand.IntN(len(aircraftTypes))]
+		for _, known := range aircraftTypes {
+			if known.name == s.name {
+				t = known
+			}
+		}
+		if s.name != "" {
+			t.name = s.name
+		}
 		bearing, distance := rand.Float64()*2*math.Pi, 3+rand.Float64()*(maxRange-10)
 		heading := rand.Float64() * 2 * math.Pi
 		list[i] = aircraft{
-			id: strconv.Itoa(firstID + i), name: t.name, iff: kind, coalition: coalitions[kind],
+			id: strconv.Itoa(firstID + i), name: t.name, iff: s.kind, coalition: coalitions[s.kind],
 			x: distance * math.Sin(bearing), y: distance * math.Cos(bearing),
 			vx: t.knots / 3600 * math.Sin(heading), vy: t.knots / 3600 * math.Cos(heading),
 			alt: t.minAlt + rand.Float64()*(t.maxAlt-t.minAlt),
@@ -110,23 +110,39 @@ func main() {
 	to := flag.String("to", "127.0.0.1:13303", "address and port of id_bogy")
 	count := flag.Int("count", 0, "number of contacts, 1 to 500 (default random, 4 to 12)")
 	kindText := flag.String("iff", "", "kinds of contact to send, such as hostile,unknown (default all)")
+	sideText := flag.String("side", "random", "the tester's own side: red, blue or random; friendly contacts are on it, hostile ones on the other")
+	mix := flag.String("mix", "", "exact contacts as type:number:coalition, such as MiG-29S:3:hostile,F-16C_50:2:blue; parts left out are random (default all random)")
 	flag.Parse()
 	kinds, err := iff.Parse("-iff", *kindText)
 	if err == nil && (*count < 0 || *count > maxCount || (*count == 0 && isSet("count"))) {
 		err = fmt.Errorf("invalid -count %d: use 1 to %d", *count, maxCount)
 	}
+	if err == nil && *mix != "" && isSet("count") {
+		err = errors.New("use either -count or -mix: -mix has its own numbers")
+	}
 	if err == nil && flag.NArg() > 0 {
 		err = fmt.Errorf("unexpected %q", flag.Arg(0))
+	}
+	if kinds == nil {
+		kinds = iff.Kinds
+	}
+	var own, other string
+	if err == nil {
+		own, other, err = pickSide(*sideText)
+	}
+	var specs []spec
+	if err == nil && *mix != "" {
+		specs, err = parseMix(*mix, own, kinds)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
-	if kinds == nil {
-		kinds = iff.Kinds
-	}
-	if *count == 0 {
-		*count = 4 + rand.IntN(9)
+	if specs == nil {
+		if *count == 0 {
+			*count = 4 + rand.IntN(9)
+		}
+		specs = randomSpecs(*count, kinds)
 	}
 	conn, err := net.Dial("udp4", *to)
 	if err != nil {
@@ -134,12 +150,12 @@ func main() {
 		os.Exit(1)
 	}
 
-	list := newAircraft(*count, kinds)
+	list := newAircraft(specs, own, other)
 	totals := map[string]int{}
 	for _, a := range list {
 		totals[a.iff]++
 	}
-	fmt.Printf("Sending %d contacts to %s:", len(list), *to)
+	fmt.Printf("Sending %d contacts to %s, own side %s:", len(list), *to, own)
 	for _, kind := range iff.Kinds {
 		fmt.Printf("  %s %d", kind, totals[kind])
 	}

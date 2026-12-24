@@ -9,27 +9,61 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"id_bogy/internal/iff"
 )
 
-// A contact is read out again once it differs this much from the last report,
-// but not sooner than updateInterval after it.
+// When to read a contact out again: every so often, or one of the two special
+// values. realtime repeats the contacts in turn without a pause, and onChange
+// waits for a noticeable change.
 const (
-	updateRange    = 5.0    // nautical miles
-	updateBearing  = 20.0   // degrees
-	updateAltitude = 3000.0 // feet
-	updateInterval = 15 * time.Second
+	defaultUpdate = 30 * time.Second
+	maxUpdate     = time.Hour
+	realtime      = time.Duration(0)
+	onChange      = time.Duration(-1)
 )
+
+// A noticeable change. Aircraft always move a little, so reading out every
+// change would be the same as realtime.
+const (
+	changedRange    = 5.0    // nautical miles
+	changedBearing  = 20.0   // degrees
+	changedAltitude = 3000.0 // feet
+)
+
+// ParseUpdate reads "realtime", "change", or an interval such as "30s", "2m" or "30".
+func ParseUpdate(text string) (time.Duration, error) {
+	switch strings.ToLower(text) {
+	case "":
+		return defaultUpdate, nil
+	case "realtime":
+		return realtime, nil
+	case "change":
+		return onChange, nil
+	}
+	every, err := time.ParseDuration(text)
+	if err != nil {
+		every, err = time.ParseDuration(text + "s")
+	}
+	if err != nil || every < time.Second || every > maxUpdate || every%time.Second != 0 {
+		return 0, fmt.Errorf("invalid -speak-update %q: use realtime, change, or whole seconds from 1s to 3600s", text)
+	}
+	return every, nil
+}
+
+type sayFunc func(ctx context.Context, text string) error
 
 // Announcer reads contacts aloud, one at a time: first when they appear or
 // their IFF changes, then again when they have an update.
 type Announcer struct {
-	say    func(ctx context.Context, text string) error
+	mu     sync.Mutex
+	say    sayFunc // nil while speech is off
 	filter RangeFilter
+	every  time.Duration     // between reports of the same contact, realtime or onChange
 	iffs   []string          // kinds of contact to read out; empty means all
 	spoken map[string]report // by contact ID
-
-	mu  sync.Mutex
-	err error
+	stop   func()            // cuts off what is being read out; nil if nothing is
+	err    error
 }
 
 // report is what was last read out for a contact.
@@ -38,46 +72,106 @@ type report struct {
 	at      time.Time
 }
 
-func NewAnnouncer(say func(context.Context, string) error, filter RangeFilter, iffs []string) *Announcer {
-	return &Announcer{say: say, filter: filter, iffs: iffs, spoken: map[string]report{}}
+func NewAnnouncer(say sayFunc, filter RangeFilter, iffs []string) *Announcer {
+	return &Announcer{say: say, filter: filter, iffs: iffs, every: defaultUpdate, spoken: map[string]report{}}
+}
+
+// SetVoice changes the voice, or turns speech off if say is nil. Turning it on
+// again reads out every contact as new.
+func (a *Announcer) SetVoice(say sayFunc) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.say, a.err = say, nil
+	if say == nil {
+		a.spoken = map[string]report{}
+		if a.stop != nil {
+			a.stop()
+		}
+	}
+}
+
+func (a *Announcer) SetFilter(filter RangeFilter) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.filter = filter
+}
+
+// SetUpdate sets how often updates of a contact are read out: an interval, realtime or onChange.
+func (a *Announcer) SetUpdate(every time.Duration) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.every = every
+}
+
+func (a *Announcer) SetKinds(iffs []string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.iffs = iffs
 }
 
 // Run announces contacts from the store until the program ends.
 func (a *Announcer) Run(store *Store) {
 	for {
-		contacts, _ := store.Snapshot(time.Now())
-		c, update, ok := a.next(contacts, time.Now())
-		if !ok {
+		if !a.sayNext(store) {
 			time.Sleep(250 * time.Millisecond)
-			continue
 		}
-		text := Phrase(c)
-		if update {
-			text = "Update, " + text
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		err := a.say(ctx, text)
-		cancel()
-		a.mu.Lock()
-		a.err = err
+	}
+}
+
+// sayNext reads out one contact. It returns false if there is nothing to say.
+func (a *Announcer) sayNext(store *Store) bool {
+	contacts, _ := store.Snapshot(time.Now())
+	a.mu.Lock()
+	say := a.say
+	if say == nil {
 		a.mu.Unlock()
-		if err != nil {
-			time.Sleep(5 * time.Second) // then try again
-			continue
-		}
+		return false
+	}
+	c, update, ok := a.next(contacts, time.Now())
+	if !ok {
+		a.mu.Unlock()
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	a.stop = cancel
+	a.mu.Unlock()
+
+	text := Phrase(c)
+	if update {
+		text = "Update, " + text
+	}
+	err := say(ctx, text)
+
+	a.mu.Lock()
+	a.stop = nil
+	if ctx.Err() == context.Canceled { // speech was turned off
+		a.mu.Unlock()
+		return true
+	}
+	a.err = err
+	if err == nil {
 		a.spoken[c.ID] = report{c, time.Now()}
 	}
+	a.mu.Unlock()
+	if err != nil {
+		time.Sleep(5 * time.Second) // then try again
+	}
+	return true
 }
 
 // Status is shown in the header of the contact table.
 func (a *Announcer) Status() string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.say == nil {
+		return ""
+	}
 	if a.err != nil {
 		text := []rune("voice failed: " + strings.Join(strings.Fields(a.err.Error()), " "))
 		return string(text[:min(len(text), 79)]) // keep to one line of the console
 	}
-	if len(a.iffs) > 0 {
+	if len(a.iffs) > 0 && len(a.iffs) < len(iff.Kinds) {
 		return "voice on: " + strings.Join(a.iffs, ", ")
 	}
 	return "voice on"
@@ -98,7 +192,7 @@ func (a *Announcer) next(contacts []Contact, now time.Time) (best Contact, updat
 		if !a.filter.Allows(c) || (len(a.iffs) > 0 && !slices.Contains(a.iffs, c.IFF)) {
 			continue
 		}
-		if isUpdate && !hasUpdate(last, c, now) {
+		if isUpdate && !hasUpdate(last, c, now, a.every) {
 			continue
 		}
 		var better bool
@@ -122,15 +216,18 @@ func (a *Announcer) next(contacts []Contact, now time.Time) (best Contact, updat
 	return best, update, ok
 }
 
-func hasUpdate(last report, c Contact, now time.Time) bool {
-	if now.Sub(last.at) < updateInterval {
-		return false
+// hasUpdate tells whether to read a contact out again.
+func hasUpdate(last report, c Contact, now time.Time, every time.Duration) bool {
+	if every != onChange {
+		return now.Sub(last.at) >= every
 	}
-	turn := math.Abs(c.Bearing - last.contact.Bearing)
+	old := last.contact
+	turn := math.Abs(c.Bearing - old.Bearing)
 	turn = math.Min(turn, 360-turn) // 350 to 010 is 20 degrees
-	return math.Abs(c.Range-last.contact.Range) >= updateRange ||
-		turn >= updateBearing ||
-		math.Abs(c.Altitude-last.contact.Altitude) >= updateAltitude
+	return c.Type != old.Type || c.Coalition != old.Coalition ||
+		math.Abs(c.Range-old.Range) >= changedRange ||
+		turn >= changedBearing ||
+		math.Abs(c.Altitude-old.Altitude) >= changedAltitude
 }
 
 // Phrase is what is read out for a contact: the values in the table, in the order

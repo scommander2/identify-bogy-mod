@@ -12,17 +12,27 @@ const tableWidth = 79
 // line is one line of the display. The tail is drawn in the colour for iff.
 type line struct {
 	text, tail, iff string
+	selected        bool             // the current row of the menu
+	click           func(column int) // nil if clicking does nothing
 }
 
-// buildLines lays out the display used by both the window and text mode.
-func buildLines(all []Contact, filter RangeFilter, rejected, maxRows int, addr, voice string) []line {
+// statusText is the status shown in the menu.
+func statusText(addr string, contacts, rejected int) string {
+	return fmt.Sprintf("listening on %s  contacts: %d  bad packets: %d", addr, contacts, rejected)
+}
+
+// buildLines lays out the display below the menu, for both the window and text
+// mode. status is empty if the menu shows it.
+func buildLines(all []Contact, filter RangeFilter, maxRows int, status, voice string) []line {
 	contacts := filter.Apply(all)
 	hidden := len(all) - len(contacts)
 	var lines []line
 	add := func(format string, args ...any) {
 		lines = append(lines, line{text: fmt.Sprintf(format, args...)})
 	}
-	add("id_bogy  listening on %s  contacts: %d  bad packets: %d", addr, len(contacts), rejected)
+	if status != "" {
+		add("%s", status)
+	}
 	if filter.set {
 		add("%s  hidden: %d", filter, hidden)
 	}
@@ -80,7 +90,11 @@ func renderText(lines []line) string {
 	var b strings.Builder
 	b.WriteString("\x1b[H")
 	for _, l := range lines {
-		b.WriteString(l.text)
+		if l.selected {
+			b.WriteString("\x1b[7m" + l.text + "\x1b[0m")
+		} else {
+			b.WriteString(l.text)
+		}
 		if l.tail != "" {
 			b.WriteString(ansiColour[l.iff] + l.tail + "\x1b[0m")
 		}

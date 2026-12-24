@@ -25,7 +25,7 @@ const speakScript = "$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName Sys
 // newVoice uses the speech engine included in Windows, through the Windows
 // PowerShell that is also included. gender is "male", "female" or "" for the
 // default voice.
-func newVoice(gender string) (func(context.Context, string) error, error) {
+func newVoice(gender string) (sayFunc, error) {
 	powershell := filepath.Join(os.Getenv("SystemRoot"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
 	if _, err := os.Stat(powershell); err != nil {
 		return nil, fmt.Errorf("-speak needs Windows PowerShell: %w", err)

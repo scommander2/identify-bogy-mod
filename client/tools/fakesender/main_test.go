@@ -2,7 +2,9 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
+	"strings"
 	"testing"
 
 	"id_bogy/internal/iff"
@@ -11,7 +13,7 @@ import (
 func TestNewAircraft(t *testing.T) {
 	for _, kinds := range [][]string{iff.Kinds, {"hostile"}, {"neutral", "friendly"}} {
 		for _, count := range []int{1, 4, 50} {
-			list := newAircraft(count, kinds)
+			list := newAircraft(randomSpecs(count, kinds), "blue", "red")
 			seen, ids, sides := map[string]bool{}, map[string]bool{}, map[string]string{}
 			for _, a := range list {
 				seen[a.iff], ids[a.id] = true, true
@@ -40,7 +42,7 @@ func TestNewAircraft(t *testing.T) {
 }
 
 func TestMessagesStayValid(t *testing.T) {
-	list := newAircraft(100, iff.Kinds)
+	list := newAircraft(randomSpecs(100, iff.Kinds), "red", "blue")
 	for step := 0; step < 7200; step++ { // an hour of flight
 		for i := range list {
 			a := &list[i]
@@ -66,5 +68,74 @@ func TestMessagesStayValid(t *testing.T) {
 	json.Unmarshal(east.message(), &m)
 	if math.Abs(m.Bearing-90) > 0.01 {
 		t.Errorf("east: %v", m.Bearing)
+	}
+}
+
+func TestSide(t *testing.T) {
+	seen := map[string]bool{}
+	for range 200 {
+		own, other, err := pickSide("random")
+		if err != nil || own == other {
+			t.Fatal(own, other, err)
+		}
+		seen[own] = true
+	}
+	if len(seen) != 2 {
+		t.Errorf("random side is always %v", seen)
+	}
+	own, other, err := pickSide("Red")
+	if err != nil || own != "red" || other != "blue" {
+		t.Fatal(own, other, err)
+	}
+	for _, a := range newAircraft(randomSpecs(50, iff.Kinds), own, other) {
+		want := map[string]string{"friendly": "red", "hostile": "blue", "neutral": "neutral", "unknown": "unknown"}[a.iff]
+		if a.coalition != want {
+			t.Errorf("%s is %s, want %s", a.iff, a.coalition, want)
+		}
+	}
+	if _, _, err := pickSide("green"); err == nil {
+		t.Error("accepted green")
+	}
+}
+
+func TestMix(t *testing.T) {
+	specs, err := parseMix("mig-29s:3:hostile, F-16C_50:2:Blue,Su-57:1:red,random:1:neutral", "blue", iff.Kinds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]int{}
+	for i, a := range newAircraft(specs, "blue", "red") {
+		if specs[i].name == "" {
+			a.name = "any"
+		}
+		got[strings.Join([]string{a.name, a.iff, a.coalition}, " ")]++
+	}
+	want := map[string]int{"MiG-29S hostile red": 3, "F-16C_50 friendly blue": 2, "Su-57 hostile red": 1, "any neutral neutral": 1}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+
+	counts, kinds := map[int]bool{}, map[string]bool{}
+	for range 300 {
+		specs, err := parseMix("A-50", "red", []string{"neutral", "unknown"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		counts[len(specs)] = true
+		for _, s := range specs {
+			kinds[s.kind] = true
+			if s.name != "A-50" {
+				t.Fatalf("type %q", s.name)
+			}
+		}
+	}
+	if fmt.Sprint(counts) != "map[1:true 2:true 3:true 4:true]" || fmt.Sprint(kinds) != "map[neutral:true unknown:true]" {
+		t.Errorf("random parts: %v %v", counts, kinds)
+	}
+
+	for _, text := range []string{" ", "Su-27,", "Su-27:0", "Su-27:x", "Su-27:501", "Su-27:1:foe", "Su-27:1:red:2", "Su\x1b:1:red", "Su-27:300,A-50:300"} {
+		if _, err := parseMix(text, "red", iff.Kinds); err == nil {
+			t.Errorf("accepted %q", text)
+		}
 	}
 }

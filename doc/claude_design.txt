@@ -15,21 +15,23 @@ Project - DCS identify bogy mod
     - the client will listen all traffic from the specified UDP port.
     - all bogy contact information (type, bearing, range, altitude, iff) that exported from the DCS service sends over. 
   parameter.
-    - an parameter to report bogies within the specified range, the ranges in between, or the bogies outside the speficied range. Default is all ranges.
-    - an parameter to enable the client reads out information via its running system default audio/sound with combinations:
-      = an option to switch the male or female voice.
-      = read out if the bogy has an update.
-      = read out for the combinations of coalitions in neutal, friendly, hostile, unknown. Defaul is for all.
-      = read out trying to match the current display as possible.
+    - a parameter to report bogies within the specified range, the ranges in between, or the bogies outside the speficied range. Default is all ranges.
+    - a parameter to enable the client reads out information via its running system default audio/sound with combinations:
+      = a parameter to adjust the report types: 1. the realtime report update, 2. an interval for reporting the update, 3. report for the bogy information get change.
+      = a parameter to switch the male or female voice.
+      = a parameter to adjust the combinations of coalitions in neutal, friendly, hostile, unknown. Defaul is for all.
+    - create a menu for adjusting the parameters (above) in the runtime.
+    - the line of information (listening, contacts ...) under the menu->status
 6.  generate the necessay scripts for DCS (either standalone or dedicate server) in order to export all bogy contact information. And, create an entry called "Id_Bogy" under the DCS Options->SPECAL with the following configurations:
     - it allows a user to specifiy the client IP address or hostname, and change the UDP port number other than "13303".
     - the script should able to identify the coalitions in the blue or red side.
     - an option to forward the UDP traffic or not.
 7.  the tester have the following parameter configurations:
     - to simulate DCS for sending the UDP traffic over the client.
-    - default is random for bogy type, number, coalition.
-    - specify number of bogies.
-    - specify the combinations of coalitions in neutal, friendly, hostile, unknown. Defaul is for all.
+    - a parameter to adjust the coalition side of the tester.  Default is random.
+    - a parameter to adjust the combination of bogy type, number, coalition. Default is random.
+    - a parameter to adjust number of bogies. Default is random.
+    - a parameter to adjust the combinations of coalitions in neutal, friendly, hostile, unknown. Defaul is for all.
 8.  packaging:
     - provide the client installation guide for Windows/Linux (for both markdown and PDF versions), included dependencies to support the runtime environment.
     - provide the DCS script installation guide (for both markdown and PDF versions) for a Windows user.

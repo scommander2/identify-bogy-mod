@@ -40,5 +40,5 @@ func newVoice(gender string) (func(context.Context, string) error, error) {
 			return runVoice(exec.CommandContext(ctx, path, p.command(gender, text)...))
 		}, nil
 	}
-	return nil, errors.New("-speak needs a speech program: install espeak-ng (see doc/installation.md)")
+	return nil, errors.New("-speak needs a speech program: install espeak-ng (see install_client.md)")
 }

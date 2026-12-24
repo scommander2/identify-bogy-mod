@@ -31,7 +31,8 @@ Project - DCS identify bogy mod
     - specify number of bogies.
     - specify the combinations of coalitions in neutal, friendly, hostile, unknown. Defaul is for all.
 8.  packaging:
-    - provide the installation guide for Windows/Linux, included dependencies to support the runtime environment.
+    - provide the client installation guide for Windows/Linux (for both markdown and PDF versions), included dependencies to support the runtime environment.
+    - provide the DCS script installation guide (for both markdown and PDF versions) for a Windows user.
     - files in the package without the tester, the source codes, the build scripts.  
     - licenses.txt: add a copyright with Eagle Dynamics, Windows OS with Microsoft, Ubuntu OS with Ubuntu, this mod is based on the MIT licens. 
     - the format the packaging is a zip file.

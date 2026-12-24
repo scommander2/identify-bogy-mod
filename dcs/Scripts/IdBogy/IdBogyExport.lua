@@ -1,6 +1,6 @@
 -- Sends DCS aircraft contacts to id_bogy.exe over UDP. See doc/protocol.md.
 -- Works in a standalone game and on a dedicated server. Settings are in
--- DCS Options > SPECIAL > Id_Bogy and in IdBogyConfig.lua. See doc/installation.md.
+-- DCS Options > SPECIAL > Id_Bogy and in IdBogyConfig.lua. See install_dcs_script.md.
 
 local DEFAULT_HOST = "127.0.0.1"
 local DEFAULT_PORT = "13303"

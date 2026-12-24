@@ -19,8 +19,8 @@ Source: `doc/claude_design.txt`. Last updated: 2026-12-23.
 - **Dedicated server mode** (`forward`, `port` and `players` in the config): measures from each player listed in the config and sends to that player's client.
 - **Message format:** one JSON datagram per contact; see `doc/protocol.md`.
 - **Build:** `./build.sh`, which tests and compiles in Docker containers. Tests and platform builds run in parallel.
-- **Package:** `dist/id_bogy.zip`, made by `./build.sh` after all tests pass. It holds the clients, DCS scripts, installation guide and `licenses.txt` (the MIT license of id_bogy from `LICENSE`, copyright notices for DCS World, Windows and Ubuntu, and the open-source licenses), without the tester, source code or build scripts. The whole `dist` folder is listed in `.gitignore`.
-- **Installation:** see `doc/installation.md`.
+- **Package:** `dist/id_bogy.zip`, made by `./build.sh` after all tests pass. It holds the clients, DCS scripts, both installation guides and `licenses.txt` (the MIT license of id_bogy from `LICENSE`, copyright notices for DCS World, Windows and Ubuntu, and the open-source licenses), without the tester, source code or build scripts. The whole `dist` folder is listed in `.gitignore`.
+- **Installation:** `doc/install_client.md` covers the client on Windows and Linux; `doc/install_dcs_script.md` covers the DCS script, for a Windows user. The build makes a PDF of each from the Markdown, styled by `doc/guide.css`; the package has both versions.
 
 ## Status
 
@@ -40,7 +40,10 @@ Source: `doc/claude_design.txt`. Last updated: 2026-12-23.
 - [x] Test program `fakesender` for Windows and Linux, with random contacts, `-count` and `-iff`
 - [x] Dedicated server support, tested against a simulated DCS API
 - [x] SPECIAL options page (forwarding on/off, address, hostname, port), tested outside DCS
-- [x] README, protocol document and installation guide
+- [x] README and protocol document
+- [x] Client installation guide for Windows and Linux
+- [x] DCS script installation guide for Windows
+- [x] PDF versions of both guides
 - [x] Zip package for users
 - [x] id_bogy under the MIT license
 - [x] Copyright notices for Eagle Dynamics, Microsoft and Canonical (Ubuntu) in `licenses.txt`

@@ -51,6 +51,19 @@ RUN { printf '===== id_bogy =====\n\n'; cat /LICENSE; \
         printf '\n===== %s %s =====\n\n' "$path" "$version"; cat "$dir/LICENSE" || exit 1; \
       done; } > /licenses.txt
 
+# PDF versions of the guides. Each names the other guide by its PDF file.
+FROM alpine:3.22 AS guides
+RUN apk add --no-cache pandoc-cli weasyprint font-dejavu
+WORKDIR /guides
+COPY doc/install_client.md doc/install_dcs_script.md doc/guide.css ./
+RUN set -e; for name in install_client install_dcs_script; do \
+      sed 's/\(install_[a-z_]*\)\.md/\1.pdf/g' $name.md | \
+        pandoc -f gfm -t html5 -s --metadata lang=en --metadata pagetitle="$(sed -n '1s/^# //p' $name.md)" \
+          --css guide.css -o $name.html; \
+      weasyprint $name.html $name.pdf; \
+      test -s $name.pdf; \
+    done
+
 # The zip for users. It takes named files only: no tester, source code or build scripts.
 FROM alpine:3.22 AS package
 RUN apk add --no-cache zip
@@ -59,7 +72,8 @@ COPY --from=collect /out/windows/id_bogy.exe windows/
 COPY --from=collect /out/linux/id_bogy linux/
 COPY dcs/Scripts dcs/Scripts
 COPY dcs/Mods dcs/Mods
-COPY doc/installation.md .
+COPY doc/install_client.md doc/install_dcs_script.md ./
+COPY --from=guides /guides/install_client.pdf /guides/install_dcs_script.pdf ./
 COPY --from=licenses /licenses.txt .
 RUN cd /pkg && zip -qr /id_bogy.zip id_bogy
 

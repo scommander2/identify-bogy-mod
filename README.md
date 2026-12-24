@@ -5,10 +5,12 @@ Windows or Linux, or in text mode where no window can be opened. A Lua script in
 
 - **Build:** `./build.sh`. Needs only Docker with BuildKit (the default since Docker 23); runs the tests and
   writes everything to `dist/`.
-- **Package for users:** `dist/id_bogy.zip`, with the clients, DCS scripts and installation guide. It leaves
+- **Package for users:** `dist/id_bogy.zip`, with the clients, DCS scripts and installation guides. It leaves
   out the tester, source code and build scripts. Git ignores all of `dist/`.
 - **Try it without DCS:** use the tester, see below.
-- **Install:** see [doc/installation.md](doc/installation.md).
+- **Install:** see [doc/install_client.md](doc/install_client.md) for the client on Windows or Linux, and
+  [doc/install_dcs_script.md](doc/install_dcs_script.md) for the DCS script on Windows.
+  The package has both as PDF too, made from the Markdown files by the build.
 - **Message format:** see [doc/protocol.md](doc/protocol.md).
 - **Plan and status:** see [doc/project_plan.md](doc/project_plan.md).
 - **License:** MIT, see [LICENSE](LICENSE).

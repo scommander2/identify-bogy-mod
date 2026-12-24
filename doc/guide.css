@@ -1,0 +1,17 @@
+/* Page style of the PDF guides. */
+@page { size: A4; margin: 16mm 15mm 18mm;
+        @bottom-center { content: counter(page) " / " counter(pages); font: 8pt "DejaVu Sans"; color: #666; } }
+body { font: 9.5pt/1.45 "DejaVu Sans"; color: #1a1a1a; }
+h1 { font-size: 17pt; border-bottom: 1.5pt solid #2c6e49; padding-bottom: 4pt; }
+h2 { font-size: 12.5pt; color: #2c6e49; margin-top: 16pt; }
+h1, h2 { line-height: 1.25; break-after: avoid; }
+code { font: 8.5pt "DejaVu Sans Mono"; background: #f1f3f2; }
+/* Small enough for the longest command to stay on one line, so that it can be copied. */
+pre { background: #f1f3f2; padding: 5pt 6pt; break-inside: avoid; }
+pre code { font-size: 7.2pt; line-height: 1.4; }
+table { border-collapse: collapse; width: 100%; margin: 8pt 0; }
+th, td { border: 0.5pt solid #bbb; padding: 4pt 6pt; text-align: left; vertical-align: top; }
+th { background: #e6eeea; }
+tr { break-inside: avoid; }
+/* Keep a command or table on the same page as the line that introduces it. */
+pre, table { break-before: avoid; }

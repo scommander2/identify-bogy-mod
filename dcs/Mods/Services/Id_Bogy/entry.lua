@@ -5,7 +5,7 @@ declare_plugin("Id_Bogy", {
     dirName = current_mod_path,
     developerName = _("Id_Bogy"),
     displayName = _("Id_Bogy"),
-    version = "1.0.0",
+    version = "0.0.1", -- the build replaces this with the version in VERSION
     state = "installed",
     info = _("Sends aircraft contacts to the id_bogy client over UDP.\n\nSet the client address and port in Options > SPECIAL > Id_Bogy."),
     Skins = {

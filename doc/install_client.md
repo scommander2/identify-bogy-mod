@@ -104,7 +104,8 @@ Press `M` to open the menu, or click `[M] Menu` in the window. Changes apply at 
 | Hostile, Unknown, Neutral, Friendly | shown or hidden for each; while reading aloud is on, also read aloud. A hidden kind is never read. At least one kind stays shown, and one read aloud while that is on. |
 
 The **Status** line in the menu shows the address and port the client listens on, and
-"bad packets": data it received but could not read.
+"bad packets": data it received but could not read. The line below it shows the version of the client and
+your operating system.
 
 - **Keyboard:** Up and Down choose a setting, Left and Right change it. For a number you can also type it and
   press Enter. `M` or Escape closes the menu.

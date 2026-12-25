@@ -15,8 +15,8 @@ Source: `doc/claude_design.txt`. Last updated: 2026-12-25.
 - **Marking:** the user can mark each unknown contact as neutral, friendly or hostile, by choosing it (Up/Down or a click) and pressing `N`, `F` or `H`; `U` undoes it. A `*` shows the mark. Filters and speech use it. It follows the contact ID, ends when the contact is lost, and gives way to an IFF from DCS.
 - **Kind filter:** `-show-iff` shows any combination of hostile, unknown, neutral and friendly. The default is all. Speech covers only the contacts on the display, not those hidden or scrolled out of view, and `-speak-iff` can narrow it further.
 - **Speech:** `-speak` reads each new contact, from the top of the table down, and repeats it. `-speak-update` chooses the type of report: `realtime` (non-stop), an interval per contact (default 30 seconds), or `change` (after 5 nm, 20 degrees or 3000 ft of change, or a new type or coalition). It says the values shown in the table, in the same order. `-speak-iff` chooses any combination of hostile, unknown, neutral and friendly. It uses the voice included in Windows, or `espeak-ng` on Linux. `-voice male` or `-voice female` chooses the voice.
-- **Menu:** `M` opens a menu to change the port, range filter, speech, voice, updates, and the kinds shown and read aloud while the client runs. The window (keyboard or mouse) and text mode (keyboard) share it. Its Status line shows the listening address and bad packets, which are no longer on the main display (except in text mode without a keyboard, where the menu cannot be opened). Changes apply at once and are not saved; the options set the starting values. If a new port cannot be opened, the old one stays in use. Text mode reads keys with `golang.org/x/term`.
-- **Test program:** `fakesender.exe` for Windows and `fakesender` for Linux, built with the client. It sends moving contacts of random type, number and coalition, so the client can be tried without DCS. `-side` sets the tester's own side (red or blue, default random), `-mix` the exact combination of type, number and coalition, `-count` the number, `-iff` the combination of kinds (default all), and `-to` the address (default `127.0.0.1:13303`).
+- **Menu:** `M` opens a menu to change the port, range filter, speech, voice, updates, and the kinds shown and read aloud while the client runs. The window (keyboard or mouse) and text mode (keyboard) share it. Its Status shows the listening address and bad packets, and below them the version of the client and the operating system. The first line is no longer on the main display (except in text mode without a keyboard, where the menu cannot be opened). Changes apply at once and are not saved; the options set the starting values. If a new port cannot be opened, the old one stays in use. Text mode reads keys with `golang.org/x/term`.
+- **Test program:** `fakesender.exe` for Windows and `fakesender` for Linux, built with the client. It sends moving contacts of random type, number and coalition, so the client can be tried without DCS. `-side` sets the tester's own side (red or blue, default random), `-mix` the exact combination of type, number and coalition, `-count` the number, `-iff` the combination of kinds (default all), and `-to` the address (default `127.0.0.1:13303`). `-version` shows its version.
 - **DCS script:** `dcs/Scripts/IdBogy/IdBogyExport.lua`, loaded from `Export.lua`, with server settings in `IdBogyConfig.lua`. It chains existing export hooks so other tools keep working.
   - Standalone: measures from your own aircraft and sends to the address and port set in DCS.
   - Client addresses can be IP addresses or hostnames, looked up when a mission starts.
@@ -24,7 +24,8 @@ Source: `doc/claude_design.txt`. Last updated: 2026-12-25.
 - **Dedicated server mode** (`forward`, `port` and `players` in the config): measures from each player listed in the config and sends to that player's client.
 - **Message format:** one JSON datagram per contact; see `doc/protocol.md`.
 - **Build:** `./build.sh`, which tests and compiles in Docker containers. Tests and platform builds run in parallel.
-- **Package:** `dist/id_bogy.zip`, made by `./build.sh` after all tests pass. It holds the clients, DCS scripts, both installation guides and `licenses.txt` (the MIT license of id_bogy from `LICENSE`, copyright notices for DCS World, Windows and Ubuntu, and the open-source licenses), without the tester, source code or build scripts. The whole `dist` folder is listed in `.gitignore`.
+- **Package:** `dist/id_bogy.zip`, made by `./build.sh` after all tests pass. It holds the clients, DCS scripts, both installation guides, the release note and `licenses.txt` (the MIT license of id_bogy from `LICENSE`, copyright notices for DCS World, Windows and Ubuntu, and the open-source licenses), without the tester, source code or build scripts. The whole `dist` folder is listed in `.gitignore`.
+- **Release note:** `VERSION` holds the version. The build takes the section for it from `doc/changes.md` and writes `release_note.md` and `release_note.pdf` to `dist` and the package. It fails if the section is missing. It also puts the version in the client, the tester and the packaged `entry.lua`, so `VERSION` is the only place to set it.
 - **Installation:** `doc/install_client.md` covers the client on Windows and Linux; `doc/install_dcs_script.md` covers the DCS script, for a Windows user. The build makes a PDF of each from the Markdown, styled by `doc/guide.css`; the package has both versions.
 
 ## Status
@@ -45,7 +46,7 @@ Source: `doc/claude_design.txt`. Last updated: 2026-12-25.
 - [x] Scrolling through the contacts, on Linux
 - [x] Marking single unknown contacts as neutral, friendly or hostile, on Linux
 - [x] A column for each coalition on a wide display, on Linux
-- [x] Status line in the menu
+- [x] Status in the menu, with version and system
 - [x] Client unit tests passing in the container
 - [x] DCS export script, tested against a simulated DCS API
 - [x] Test program `fakesender` for Windows and Linux, with random contacts, `-side`, `-mix`, `-count` and `-iff`
@@ -56,6 +57,7 @@ Source: `doc/claude_design.txt`. Last updated: 2026-12-25.
 - [x] DCS script installation guide for Windows
 - [x] PDF versions of both guides
 - [x] Zip package for users
+- [x] Release note generated from the `VERSION` file, in Markdown and PDF
 - [x] id_bogy under the MIT license
 - [x] Copyright notices for Eagle Dynamics, Microsoft and Canonical (Ubuntu) in `licenses.txt`
 - [x] Container build producing `dist/windows` and `dist/linux`

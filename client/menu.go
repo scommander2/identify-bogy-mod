@@ -669,10 +669,15 @@ func (m *Menu) Lines(status string) []line {
 			click:    func(column int) { m.click(row, column) },
 		})
 	}
-	lines = append(lines, line{text: " Status: " + status})
-	// Always present, so that the table does not move when a message appears.
-	message := []rune(strings.Join(strings.Fields(m.message), " "))
-	return append(lines, line{text: " " + string(message[:min(len(message), tableWidth-1)])})
+	// The message line is always present, so that the table does not move when one appears.
+	return append(lines, line{text: " Status: " + status}, menuTextLine("        "+aboutText()),
+		menuTextLine(strings.Join(strings.Fields(m.message), " ")))
+}
+
+// menuTextLine cuts text to the width of the display.
+func menuTextLine(text string) line {
+	runes := []rune(text)
+	return line{text: " " + string(runes[:min(len(runes), tableWidth-1)])}
 }
 
 // click selects a row. Clicking an arrow, or a value that is not a number,

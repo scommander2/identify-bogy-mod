@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"id_bogy/internal/iff"
+	"id_bogy/internal/version"
 )
 
 const (
@@ -112,7 +113,12 @@ func main() {
 	kindText := flag.String("iff", "", "kinds of contact to send, such as hostile,unknown (default all)")
 	sideText := flag.String("side", "random", "the tester's own side: red, blue or random; friendly contacts are on it, hostile ones on the other")
 	mix := flag.String("mix", "", "exact contacts as type:number:coalition, such as MiG-29S:3:hostile,F-16C_50:2:blue; parts left out are random (default all random)")
+	showVersion := flag.Bool("version", false, "show the version and exit")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("fakesender", version.Version)
+		return
+	}
 	kinds, err := iff.Parse("-iff", *kindText)
 	if err == nil && (*count < 0 || *count > maxCount || (*count == 0 && isSet("count"))) {
 		err = fmt.Errorf("invalid -count %d: use 1 to %d", *count, maxCount)

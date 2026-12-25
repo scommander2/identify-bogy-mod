@@ -2,3 +2,4 @@ dist
 doc/*
 !doc/install_*.md
 !doc/guide.css
+!doc/changes.md

@@ -281,7 +281,7 @@ func TestMenuFitsTheWidth(t *testing.T) {
 	m := newTestMenu(t, nil)
 	m.open, m.speak, m.show, m.message = true, true, "outside", strings.Repeat("long message ", 20)
 	lines := m.Lines(statusText("255.255.255.255:65535", 12345))
-	if len(lines) != 15 {
+	if len(lines) != 16 {
 		t.Errorf("%d lines", len(lines))
 	}
 	for _, l := range lines {

@@ -21,7 +21,7 @@ func newTestMenu(t *testing.T, newVoice voiceMaker) *Menu {
 		t.Fatal(err)
 	}
 	t.Cleanup(l.Close)
-	return NewMenu(l, NewAnnouncer(nil, RangeFilter{}, nil), newVoice, RangeFilter{}, false, "", nil, defaultUpdate)
+	return NewMenu(l, NewAnnouncer(nil, Filter{}, nil), newVoice, Filter{}, false, "", nil, defaultUpdate)
 }
 
 func freePort(t *testing.T) int {
@@ -212,7 +212,7 @@ func TestTurningSpeechOffStopsTheVoice(t *testing.T) {
 		stopped <- true
 		return ctx.Err()
 	}
-	a := NewAnnouncer(say, RangeFilter{}, nil)
+	a := NewAnnouncer(say, Filter{}, nil)
 	go a.Run(s)
 	for range 2 { // the second time shows that it is read again as new
 		for _, step := range []chan bool{started, stopped} {
@@ -238,7 +238,7 @@ func TestMenuClicks(t *testing.T) {
 	img := image.NewRGBA(image.Rect(0, 0, 900, 640))
 	click := func(find string, column int) {
 		t.Helper()
-		if err := p.paint(img, func(int) []line { return m.Lines("listening") }); err != nil {
+		if err := p.paint(img, 0, func(int, int) []line { return m.Lines("listening") }); err != nil {
 			t.Fatal(err)
 		}
 		for i, l := range p.shown {
@@ -280,7 +280,7 @@ func TestMenuClicks(t *testing.T) {
 func TestMenuFitsTheWidth(t *testing.T) {
 	m := newTestMenu(t, nil)
 	m.open, m.speak, m.show, m.message = true, true, "outside", strings.Repeat("long message ", 20)
-	lines := m.Lines(statusText("255.255.255.255:65535", 500, 12345))
+	lines := m.Lines(statusText("255.255.255.255:65535", 12345))
 	if len(lines) != 15 {
 		t.Errorf("%d lines", len(lines))
 	}
@@ -296,15 +296,17 @@ func TestMenuFitsTheWidth(t *testing.T) {
 }
 
 func TestKeys(t *testing.T) {
-	got := parseKeys([]byte("m\x1b[A\x1bOB\x1b[C\x1b[D\r\x7f\x1b[3~\x1b[1;5A5\x03\x1b"))
-	want := []rune{'m', keyUp, keyDown, keyRight, keyLeft, keyEnter, keyBackspace, keyUp, '5', keyQuit, keyEscape}
+	got := parseKeys([]byte("m\x1b[A\x1bOB\x1b[C\x1b[D\r\x7f\x1b[3~\x1b[1;5A5\x1b[5~\x1b[6;2~\x1b[H\x1bOF\x1b[1~\x1b[4~\x03\x1b"))
+	want := []rune{'m', keyUp, keyDown, keyRight, keyLeft, keyEnter, keyBackspace, keyUp, '5', keyPageUp, keyPageDown, keyHome, keyEnd, keyHome, keyEnd, keyQuit, keyEscape}
 	if !slices.Equal(got, want) {
 		t.Errorf("terminal: got %v, want %v", got, want)
 	}
 	for want, e := range map[rune]key.Event{
-		keyUp:    {Code: key.CodeUpArrow, Rune: -1, Direction: key.DirPress},
-		keyEnter: {Code: key.CodeReturnEnter, Rune: '\r', Direction: key.DirPress},
-		'm':      {Code: key.CodeM, Rune: 'm', Direction: key.DirNone},
+		keyUp:       {Code: key.CodeUpArrow, Rune: -1, Direction: key.DirPress},
+		keyPageDown: {Code: key.CodePageDown, Rune: -1, Direction: key.DirPress},
+		keyEnd:      {Code: key.CodeEnd, Rune: -1, Direction: key.DirPress},
+		keyEnter:    {Code: key.CodeReturnEnter, Rune: '\r', Direction: key.DirPress},
+		'm':         {Code: key.CodeM, Rune: 'm', Direction: key.DirNone},
 	} {
 		if got := windowKey(e); got != want {
 			t.Errorf("window: got %d, want %d", got, want)
@@ -350,9 +352,235 @@ func TestMenuUpdates(t *testing.T) {
 	check(time.Second)
 
 	for every, seconds := range map[time.Duration]int{realtime: 30, onChange: 30, 12 * time.Second: 12} {
-		m = NewMenu(nil, NewAnnouncer(nil, RangeFilter{}, nil), nil, RangeFilter{}, true, "", nil, every)
+		m = NewMenu(nil, NewAnnouncer(nil, Filter{}, nil), nil, Filter{}, true, "", nil, every)
 		if m.every() != every || m.seconds != seconds {
 			t.Errorf("%v: started with %v, %d s", every, m.every(), m.seconds)
 		}
+	}
+}
+
+func TestMenuKinds(t *testing.T) {
+	m := newTestMenu(t, func(string) (sayFunc, error) { return func(context.Context, string) error { return nil }, nil })
+	m.open = true
+	check := func(step string, shown, read []string) {
+		t.Helper()
+		if got := m.Filter().Shown(); !slices.Equal(got, shown) || m.announcer.filter != m.Filter() {
+			t.Errorf("%s: shown %q, want %q; speech uses %v", step, got, shown, m.announcer.filter)
+		}
+		if !slices.Equal(m.announcer.iffs, read) {
+			t.Errorf("%s: read %q, want %q", step, m.announcer.iffs, read)
+		}
+	}
+	for i := range 3 { // speech is off: shown or hidden
+		m.row = rowKinds + i
+		press(m, keyRight)
+	}
+	friendly := []string{"friendly"}
+	check("hide three", friendly, friendly)
+	m.row = rowKinds + 3
+	if press(m, keyRight); m.message == "" {
+		t.Error("the last kind was hidden")
+	}
+	check("hide the last", friendly, friendly)
+	m.row = rowSpeech
+	press(m, keyRight)
+	m.row = rowKinds // hostile: hidden, read aloud, shown
+	press(m, keyRight)
+	check("read hostile", []string{"hostile", "friendly"}, []string{"hostile", "friendly"})
+	press(m, keyRight)
+	check("show hostile", []string{"hostile", "friendly"}, friendly)
+	m.row = rowKinds + 3
+	for _, k := range []rune{keyLeft, keyRight} { // hide, or only show
+		if press(m, k); m.message == "" {
+			t.Error("the last kind read aloud was turned off")
+		}
+		check("refused", []string{"hostile", "friendly"}, friendly)
+	}
+	m.row = rowSpeech
+	press(m, keyRight)
+	m.row = rowKinds + 3
+	press(m, keyRight)
+	m.row = rowSpeech
+	press(m, keyRight) // the only kind to read is hidden now, so read what is shown
+	check("speech on again", []string{"hostile"}, []string{"hostile"})
+}
+
+func testContacts(n int) (list []Contact) {
+	for i := range n {
+		list = append(list, Contact{ID: fmt.Sprint("id", i), Type: fmt.Sprintf("T%d", i), Range: float64(i), IFF: "unknown"})
+	}
+	return list
+}
+
+func TestScroll(t *testing.T) {
+	m := newTestMenu(t, nil)
+	list := testContacts(10)
+	const rows = 4
+	m.View(list, view{rows: rows})
+	// chosen is the contact highlighted on the display, or -1.
+	check := func(k rune, first, chosen int, footer string) {
+		t.Helper()
+		press(m, k)
+		got := m.View(list, view{rows: rows})
+		lines := m.Choosable(buildLines(list, m.Filter(), got, "", ""))
+		out, highlighted := renderText(lines), -1
+		for _, l := range lines {
+			if l.selected {
+				fmt.Sscanf(l.contact, "id%d", &highlighted)
+			}
+		}
+		if got.first != first || highlighted != chosen || strings.Count(out, "UNKNOWN ") != min(rows, len(list)) ||
+			!strings.Contains(out, footer) || !strings.Contains(out, fmt.Sprintf("T%d ", first)) {
+			t.Errorf("key %d: first %d, chosen %d; want %d, %d and %q in\n%s", k, got.first, highlighted, first, chosen, footer, out)
+		}
+		// Speech covers the same contacts.
+		a := NewAnnouncer(nil, m.Filter(), nil)
+		a.SetView(got)
+		if c, _, ok := a.next(list, time.Now()); !ok || c.ID != fmt.Sprint("id", first) {
+			t.Errorf("key %d: reads %q first, want %d", k, c.ID, first)
+		}
+	}
+	check(keyDown, 0, 0, "... and 6 more")
+	check(keyUp, 0, 0, "... and 6 more")
+	for i := 1; i < 4; i++ {
+		check(keyDown, 0, i, "... and 6 more")
+	}
+	check(keyDown, 1, 4, "... 1 above, 5 below")
+	check(keyPageDown, 5, -1, "... 5 above, 1 below")
+	check(keyWheelDown, 6, -1, "... 6 above, 0 below")
+	check(keyWheelUp, 3, 4, "... 3 above, 3 below") // in view again
+	check(keyUp, 3, 3, "... 3 above, 3 below")
+	check(keyUp, 2, 2, "... 2 above, 4 below")
+	check(keyPageUp, 0, 2, "... and 6 more")
+	check(keyEnd, 6, -1, "... 6 above, 0 below")
+	check(keyDown, 6, 6, "... 6 above, 0 below") // starts at the top of the display
+	for i := 7; i < 10; i++ {
+		check(keyDown, 6, i, "... 6 above, 0 below")
+	}
+	check(keyDown, 6, 9, "... 6 above, 0 below")
+	check(keyHome, 0, -1, "... and 6 more")
+	press(m, 'm')
+	check(keyDown, 0, -1, "... and 6 more") // the arrows move in the menu
+	if m.row != rowShow {
+		t.Error("the arrow did not move in the menu")
+	}
+	check(keyPageDown, 4, -1, "... 4 above, 2 below")
+	list = list[:5] // contacts were lost
+	check(0, 1, -1, "... 1 above, 0 below")
+	list = list[:3]
+	check(0, 0, -1, "")
+}
+
+func TestMark(t *testing.T) {
+	m := newTestMenu(t, nil)
+	store, t0 := m.listener.store, time.Now()
+	list := testContacts(4)
+	list[1].IFF = "friendly"
+	for _, c := range list {
+		store.Update(c, t0)
+	}
+	draw := func() []line {
+		contacts, _ := store.Snapshot(t0)
+		first := m.View(contacts, view{rows: 3})
+		return append(m.Lines(""), m.Choosable(buildLines(contacts, m.Filter(), first, "", ""))...)
+	}
+	check := func(step string, want ...string) {
+		t.Helper()
+		contacts, _ := store.Snapshot(t0)
+		var got []string
+		for _, c := range contacts {
+			kind := c.IFF
+			if c.Marked {
+				kind += "*"
+			}
+			got = append(got, kind)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: got %q, want %q", step, got, want)
+		}
+		draw()
+	}
+	draw()
+	press(m, "h")
+	if m.message == "" {
+		t.Error("nothing chosen, but no message")
+	}
+	check("nothing chosen", "unknown", "friendly", "unknown", "unknown")
+	press(m, keyDown, "H")
+	check("hostile", "hostile*", "friendly", "unknown", "unknown")
+	if out := renderText(draw()); !strings.Contains(out, "HOSTILE*") || !strings.Contains(out, "[H] hostile") {
+		t.Errorf("display:\n%s", out)
+	}
+	press(m, keyDown, "h")
+	check("known to DCS", "hostile*", "friendly", "unknown", "unknown")
+	if !strings.Contains(renderText(draw()), "Only unknown contacts") {
+		t.Error("no message for a known contact")
+	}
+	press(m, keyDown, "n")
+	check("neutral", "hostile*", "friendly", "neutral*", "unknown")
+
+	// The mark and the choice stay with the aircraft when the order changes.
+	list[2].Range = 0.5
+	store.Update(list[2], t0)
+	check("moved", "hostile*", "neutral*", "friendly", "unknown")
+	press(m, "f")
+	check("friendly", "hostile*", "friendly*", "friendly", "unknown")
+
+	// Out of view, it cannot be marked by accident.
+	press(m, keyEnd, keyWheelDown)
+	draw() // shows the last 3 of 4, so row 0 is out of view
+	m.chosen = "id0"
+	press(m, "u")
+	check("out of view", "hostile*", "friendly*", "friendly", "unknown")
+	press(m, keyHome)
+	draw()
+	press(m, "u")
+	check("undone", "unknown", "friendly*", "friendly", "unknown")
+
+	// Filters and speech use the mark.
+	contacts, _ := store.Snapshot(t0)
+	if got := (Filter{}).ShowOnly([]string{"friendly"}).Apply(contacts); len(got) != 2 {
+		t.Errorf("filter: %+v", got)
+	}
+	if c, _, ok := NewAnnouncer(nil, Filter{}, []string{"friendly"}).next(contacts, t0); !ok || c.ID != "id2" || !strings.Contains(Phrase(c), ", friendly") {
+		t.Errorf("speech: %+v", c)
+	}
+
+	// What DCS sends comes first.
+	list[2].IFF = "hostile"
+	store.Update(list[2], t0)
+	check("identified by DCS", "unknown", "hostile", "friendly", "unknown")
+
+	// A click chooses; a second one on the IFF changes it.
+	var p painter
+	img := image.NewRGBA(image.Rect(0, 0, 900, 640))
+	click := func(find string, column int) {
+		t.Helper()
+		if err := p.paint(img, 0, func(int, int) []line { return draw() }); err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(p.shown, func(l line) bool { return strings.HasPrefix(l.text, find) })
+		if i < 0 {
+			t.Fatalf("no line %q", find)
+		}
+		if !strings.HasPrefix(p.shown[i].tail, strings.ToUpper(p.shown[i].iff)) || len(p.shown[i].text) != iffColumn {
+			t.Errorf("the IFF is not at column %d", iffColumn)
+		}
+		p.click(p.margin+column*p.advance+2, p.top(i)+p.lineHeight/2)
+	}
+	press(m, keyEscape)
+	click("T0", iffColumn+2)
+	check("first click", "unknown", "hostile", "friendly", "unknown")
+	click("T0", iffColumn+2)
+	check("second click", "neutral*", "hostile", "friendly", "unknown")
+	click("T0", 3)
+	check("click elsewhere", "neutral*", "hostile", "friendly", "unknown")
+
+	// The mark ends when the contact is lost.
+	t1 := t0.Add(2 * time.Minute)
+	store.Snapshot(t1)
+	store.Update(list[0], t1)
+	if got, _ := store.Snapshot(t1); len(got) != 1 || got[0].IFF != "unknown" {
+		t.Errorf("after it was lost: %+v", got)
 	}
 }

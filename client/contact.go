@@ -22,6 +22,7 @@ type Contact struct {
 	IFF      string
 	// Coalition is "red", "blue", "neutral" or "unknown".
 	Coalition string
+	Marked    bool // the user chose the IFF, because DCS sent "unknown"
 }
 
 // message uses pointers so that a missing number is not mistaken for zero.
@@ -76,12 +77,13 @@ func ParseContact(data []byte) (Contact, error) {
 	default:
 		return Contact{}, fmt.Errorf("invalid coalition %q", m.Coalition)
 	}
-	return Contact{m.ID, m.Type, *m.Bearing, *m.Range, *m.Altitude, m.IFF, m.Coalition}, nil
+	return Contact{m.ID, m.Type, *m.Bearing, *m.Range, *m.Altitude, m.IFF, m.Coalition, false}, nil
 }
 
 type entry struct {
 	contact Contact
 	seen    time.Time
+	mark    string // IFF chosen by the user while DCS sends "unknown"; "" for none
 }
 
 // Store holds the latest report for each contact.
@@ -99,7 +101,24 @@ func NewStore(expiry time.Duration) *Store {
 func (s *Store) Update(c Contact, now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.entries[c.ID] = entry{c, now}
+	s.entries[c.ID] = entry{c, now, s.entries[c.ID].mark}
+}
+
+// Mark gives an unknown contact another IFF, or "unknown" again. It returns false
+// if the contact is lost, or if DCS sends its IFF. The mark ends when the contact
+// is lost, because DCS can use the same ID for another aircraft later.
+func (s *Store) Mark(id, kind string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e, ok := s.entries[id]
+	if !ok || e.contact.IFF != "unknown" {
+		return false
+	}
+	if e.mark = kind; kind == "unknown" {
+		e.mark = ""
+	}
+	s.entries[id] = e
+	return true
 }
 
 func (s *Store) Reject() {
@@ -119,7 +138,11 @@ func (s *Store) Snapshot(now time.Time) ([]Contact, int) {
 			delete(s.entries, id)
 			continue
 		}
-		list = append(list, e.contact)
+		c := e.contact
+		if c.IFF == "unknown" && e.mark != "" {
+			c.IFF, c.Marked = e.mark, true
+		}
+		list = append(list, c)
 	}
 	sort.Slice(list, func(i, j int) bool {
 		if list[i].Range != list[j].Range {

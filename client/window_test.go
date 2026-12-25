@@ -14,9 +14,9 @@ func TestPaint(t *testing.T) {
 		var p painter
 		img := image.NewRGBA(image.Rectangle{Max: size})
 		rows := 0
-		err := p.paint(img, func(maxRows int) []line {
+		err := p.paint(img, 0, func(_, maxRows int) []line {
 			rows = maxRows
-			return buildLines(contacts, RangeFilter{}, maxRows, "", "voice on")
+			return buildLines(contacts, Filter{}, view{rows: maxRows}, "", "voice on")
 		})
 		if err != nil || rows < 1 {
 			t.Fatalf("%v: rows %d, %v", size, rows, err)

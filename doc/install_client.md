@@ -52,7 +52,45 @@ To hear contacts read aloud, install a speech program and add `-speak`:
 
 `espeak` or `spd-say` is used instead if `espeak-ng` is not installed.
 
-## 3. Change settings while it runs
+## 3. Scroll, mark unknown contacts and change settings
+
+If there are more contacts than fit, the last line shows how many, for example "... and 7 more". To see them:
+
+- **Keyboard:** Up and Down move from contact to contact and scroll when needed, Page Up and Page Down by a page. Home and End go to the nearest and
+  farthest contacts. While the menu is open, Up and Down move in the menu; the other keys still scroll.
+- **Mouse (window only):** turn the wheel.
+
+### A column for each coalition
+
+If the display is wide enough, hostile, unknown, neutral and friendly contacts are shown side by side, each in its own
+column, with the number of contacts at the top. Otherwise they share one table. The client changes between the two by
+itself when you resize it. Fewer kinds need less width, so hiding some helps:
+
+| Kinds shown | Window width | Terminal width |
+|---|---|---|
+| 4 | 1566 pixels | 170 characters |
+| 3 | 1179 pixels | 127 characters |
+| 2 | 792 pixels | 84 characters |
+
+In the columns, RNG is in nautical miles, ALT in feet, and SIDE is the coalition from DCS. Long aircraft names can be cut
+off. Left and Right move to the next column. All columns scroll together, and a short one keeps its last contacts in view.
+
+### Mark an unknown contact
+
+If you find out what an unknown contact is, you can mark it as neutral, friendly or hostile:
+
+1. Choose it with Up and Down, or click it. It is highlighted, and stays chosen when the table changes order.
+2. Press `H` for hostile, `N` for neutral or `F` for friendly. `U` makes it unknown again. With the mouse, click
+   `[H] hostile`, `[N] neutral`, `[F] friendly` or `[U] unknown` in the top line. In the single table you can also click
+   the IFF of the chosen contact to go through the four.
+
+A `*` shows that you chose the IFF, for example `HOSTILE*`. In the columns it is in front of the aircraft type. Speech, `-show-iff` and `-speak-iff` use it too, so a contact
+that you mark can disappear from the table if its new kind is hidden. The COALITION column still shows what DCS sent.
+
+Only contacts that DCS sends as unknown can be marked, with the menu closed for the keys. Marks are only in this client. A
+mark ends when the contact is lost, or when DCS sends its IFF. Escape ends the choice.
+
+### Change settings
 
 Press `M` to open the menu, or click `[M] Menu` in the window. Changes apply at once, to the table and to speech.
 
@@ -63,9 +101,9 @@ Press `M` to open the menu, or click `[M] Menu` in the window. Changes apply at 
 | Read aloud | on or off |
 | Voice | system default, male or female |
 | Report | realtime, at an interval that you set in seconds, or on change; see section 5 |
-| Read hostile, unknown, neutral, friendly | on or off for each. At least one stays on. |
+| Hostile, Unknown, Neutral, Friendly | shown or hidden for each; while reading aloud is on, also read aloud. A hidden kind is never read. At least one kind stays shown, and one read aloud while that is on. |
 
-The **Status** line in the menu shows the address and port the client listens on, the number of contacts in the table, and
+The **Status** line in the menu shows the address and port the client listens on, and
 "bad packets": data it received but could not read.
 
 - **Keyboard:** Up and Down choose a setting, Left and Right change it. For a number you can also type it and
@@ -111,13 +149,17 @@ quietest.
 New contacts come before updates, and are read from the top of the table down. The client shows `voice on`, or
 the reason speech failed.
 
+Only contacts shown in the table are read out. Contacts that are scrolled out of view, counted
+as "... and 5 more", are not read either: scroll to them, make the window larger, or close the menu.
+
 To choose which kinds of contact are read out, list any of `hostile`, `unknown`, `neutral` and `friendly`
 after `-speak-iff`, separated by commas and without spaces. This also turns speech on:
 
     id_bogy.exe -speak-iff hostile
     id_bogy.exe -speak-iff hostile,unknown
 
-The table still shows every kind.
+The table still shows the other kinds. To hide them, use `-show-iff`: see section 6. Kinds that are hidden
+are never read out.
 
 To choose the voice, use `-voice`, which also turns speech on:
 
@@ -128,7 +170,9 @@ Without it, the system's default voice is used. On Windows, a voice of that kind
 US English includes both. If the client shows `no female voice is installed` or similar, add one in
 Windows Settings under Time & Language > Speech.
 
-## 6. Filter by range (optional)
+## 6. Choose which contacts to show (optional)
+
+### By range
 
 All contacts are shown unless you add `-range`, in nautical miles:
 
@@ -142,6 +186,16 @@ All contacts are shown unless you add `-range`, in nautical miles:
 The filter applies to spoken contacts too. A contact is read out when it first comes into the chosen
 range. If it leaves and comes back, it is read again only if it has an update.
 
+### By kind
+
+To show only some kinds of contact, list any of `hostile`, `unknown`, `neutral` and `friendly` after
+`-show-iff`, separated by commas and without spaces. The default is all four:
+
+    id_bogy.exe -show-iff hostile
+    id_bogy.exe -show-iff hostile,unknown -range 40
+
+Only contacts in the table are read out. You can use `-speak-iff` as well, to read out only some of the kinds shown.
+
 ## 7. Check it
 
 Install the export script, start the client, then fly a mission containing other aircraft. They should
@@ -149,7 +203,7 @@ appear within a second.
 
 ## No contacts?
 
-- If you use `-range`, the client shows how many contacts it hides.
+- If you use `-range` or `-show-iff`, the client shows how many contacts it hides.
 - Open the menu and look at Status: the port must be the same as in DCS. If "bad packets" goes up, something else is
   sending to that port.
 - If DCS runs on another PC or a server, check the firewall on this PC.

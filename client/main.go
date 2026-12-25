@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"slices"
 	"strconv"
 	"time"
 
@@ -21,7 +22,8 @@ func main() {
 	text := flag.Bool("text", false, "use text mode even if a window can be opened")
 	speak := flag.Bool("speak", false, "read contacts aloud through the system audio")
 	gender := flag.String("voice", "", "male or female voice; turns on -speak (default: the system's own voice)")
-	speakIFF := flag.String("speak-iff", "", "kinds of contact to read aloud, such as hostile,unknown; turns on -speak (default all)")
+	showIFF := flag.String("show-iff", "", "kinds of contact to show, such as hostile,unknown; only contacts on the display are read aloud (default all)")
+	speakIFF := flag.String("speak-iff", "", "kinds of contact to read aloud, of those on the display, such as hostile,unknown; turns on -speak (default all)")
 	speakUpdate := flag.String("speak-update", "", "when to read a contact again: realtime (non-stop), an interval such as 30s, or change (only after a noticeable change); turns on -speak (default 30s)")
 	rangeText := flag.String("range", "", "nautical miles to show, such as 40 or 10-40; out:40 or out:10-40 hides them (default all ranges)")
 	flag.Parse()
@@ -40,9 +42,17 @@ func main() {
 	if err != nil {
 		fail(2, err)
 	}
+	shown, err := iff.Parse("-show-iff", *showIFF)
+	if err != nil {
+		fail(2, err)
+	}
+	filter = filter.ShowOnly(shown)
 	iffs, err := iff.Parse("-speak-iff", *speakIFF)
 	if err != nil {
 		fail(2, err)
+	}
+	if len(iffs) > 0 && !slices.ContainsFunc(iffs, func(kind string) bool { return !filter.hides(kind) }) {
+		fail(2, errors.New("-show-iff hides every kind in -speak-iff, so nothing would be read aloud"))
 	}
 	every, err := ParseUpdate(*speakUpdate)
 	if err != nil {
@@ -69,24 +79,32 @@ func main() {
 	go announcer.Run(store)
 
 	menu := NewMenu(listener, announcer, newVoice, filter, *speak, *gender, iffs, every)
-	lines := func(maxRows int) []line {
+	lines := func(width, maxRows int) []line {
 		contacts, rejected := store.Snapshot(time.Now())
 		filter := menu.Filter()
-		status := statusText(listener.Addr(), len(filter.Apply(contacts)), rejected)
+		shown := filter.Apply(contacts)
+		status := statusText(listener.Addr(), rejected)
 		top := menu.Lines(status)
 		if !menu.disabled {
 			status = ""
 		}
-		return append(top, buildLines(contacts, filter, max(maxRows-len(top), 1), status, announcer.Status())...)
+		v := view{rows: maxRows - len(top), width: width, columns: useColumns(filter, width)}
+		if v.columns {
+			v.rows-- // for the names of the kinds
+		}
+		v.rows = max(v.rows, 1)
+		v = menu.View(shown, v)
+		announcer.SetView(v)
+		return append(top, menu.Choosable(buildLines(contacts, filter, v, status, announcer.Status()))...)
 	}
-	if !*text && runWindow(closeOwnConsole, lines, menu.Key) == nil {
+	if !*text && runWindow(closeOwnConsole, func() int { return columnsWidth(menu.Filter()) }, lines, menu.Key) == nil {
 		return // the user closed the window
 	}
 	runText(lines, menu, *rows)
 }
 
 // runText shows the display in the terminal until Ctrl+C.
-func runText(lines func(maxRows int) []line, menu *Menu, rows int) {
+func runText(lines func(width, maxRows int) []line, menu *Menu, rows int) {
 	enableANSI()
 	keys, restore := readKeys()
 	defer restore()
@@ -95,7 +113,7 @@ func runText(lines func(maxRows int) []line, menu *Menu, rows int) {
 	tick := time.NewTicker(500 * time.Millisecond)
 	defer tick.Stop()
 	for {
-		fmt.Print(renderText(lines(textRows(rows))))
+		fmt.Print(renderText(lines(textSize(rows))))
 		select {
 		case <-tick.C:
 		case k := <-keys:

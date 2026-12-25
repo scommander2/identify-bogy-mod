@@ -11,7 +11,7 @@ const good = `{"v":1,"id":"7","type":"MiG-29S","bearing":47.3,"range":22.4,"alti
 
 func TestParseContact(t *testing.T) {
 	c, err := ParseContact([]byte(good))
-	want := Contact{"7", "MiG-29S", 47.3, 22.4, 18500, "hostile", "unknown"}
+	want := Contact{"7", "MiG-29S", 47.3, 22.4, 18500, "hostile", "unknown", false}
 	if err != nil || c != want {
 		t.Fatalf("got %+v, %v", c, err)
 	}
@@ -61,13 +61,13 @@ func TestStoreSortsUpdatesAndExpires(t *testing.T) {
 
 func TestRender(t *testing.T) {
 	cs := []Contact{{Type: "Su-27", Bearing: 359.7, IFF: "hostile", Coalition: "red"}, {Type: "HIDDEN", IFF: "unknown"}}
-	out := renderText(buildLines(cs, RangeFilter{}, 1, statusText("addr", 2, 3), "voice on"))
+	out := renderText(buildLines(cs, Filter{}, view{rows: 1}, statusText("addr", 3), "voice on"))
 	for _, want := range []string{"Su-27", " 000 ", "HOSTILE   RED\x1b", "voice on", "and 1 more", "bad packets: 3"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in %q", want, out)
 		}
 	}
-	if out := renderText(buildLines(cs, RangeFilter{}, 1, "", "")); strings.Contains(out, "bad packets") {
+	if out := renderText(buildLines(cs, Filter{}, view{rows: 1}, "", "")); strings.Contains(out, "bad packets") {
 		t.Error("status shown outside the menu")
 	}
 	if strings.Contains(out, "HIDDEN") {

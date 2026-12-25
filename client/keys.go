@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"golang.org/x/term"
@@ -46,17 +47,27 @@ func readKeys() (keys <-chan rune, restore func()) {
 
 // parseKeys translates what a terminal sends. Other keys are ignored.
 func parseKeys(data []byte) []rune {
-	arrows := map[byte]rune{'A': keyUp, 'B': keyDown, 'C': keyRight, 'D': keyLeft}
+	letters := map[byte]rune{'A': keyUp, 'B': keyDown, 'C': keyRight, 'D': keyLeft, 'H': keyHome, 'F': keyEnd}
+	numbers := map[string]rune{"1": keyHome, "7": keyHome, "4": keyEnd, "8": keyEnd, "5": keyPageUp, "6": keyPageDown}
 	var keys []rune
 	for i := 0; i < len(data); i++ {
 		b := data[i]
 		switch {
 		case b == 0x1b && i+1 < len(data) && (data[i+1] == '[' || data[i+1] == 'O'):
 			// A sequence ends with a byte from '@' on.
-			for i += 2; i < len(data) && data[i] < '@'; i++ {
+			start := i + 2
+			for i = start; i < len(data) && data[i] < '@'; i++ {
 			}
-			if i < len(data) && arrows[data[i]] != 0 {
-				keys = append(keys, arrows[data[i]])
+			if i == len(data) {
+				break
+			}
+			k := letters[data[i]]
+			if data[i] == '~' { // such as 5~, or 5;2~ with Shift
+				number, _, _ := strings.Cut(string(data[start:i]), ";")
+				k = numbers[number]
+			}
+			if k != 0 {
+				keys = append(keys, k)
 			}
 		case b == 0x1b:
 			keys = append(keys, keyEscape)
@@ -71,11 +82,12 @@ func parseKeys(data []byte) []rune {
 	return keys
 }
 
-// textRows is the number of contacts that fit in the terminal, at most limit.
-func textRows(limit int) int {
+// textSize gives the width of the terminal, or 0 if it is not known, and the
+// number of contacts that fit in it, at most limit.
+func textSize(limit int) (width, rows int) {
 	const otherLines = 6 // headers, "... and N more" and the cursor
-	if _, height, err := term.GetSize(int(os.Stdout.Fd())); err == nil && height > 0 {
-		return max(min(limit, height-otherLines), 1)
+	if width, height, err := term.GetSize(int(os.Stdout.Fd())); err == nil && height > 0 {
+		return width, max(min(limit, height-otherLines), 1)
 	}
-	return limit
+	return 0, limit
 }

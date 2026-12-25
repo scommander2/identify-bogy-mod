@@ -47,3 +47,33 @@ func TestAnnouncerRespectsRange(t *testing.T) {
 		t.Error("contact crossing the limit announced again")
 	}
 }
+
+func TestShowOnly(t *testing.T) {
+	list := []Contact{{ID: "h", IFF: "hostile", Range: 5}, {ID: "u", IFF: "unknown", Range: 50}, {ID: "n", IFF: "neutral", Range: 5}, {ID: "f", IFF: "friendly", Range: 5}}
+	near, _ := ParseRangeFilter("40")
+	for _, c := range []struct {
+		filter     Filter
+		kinds      []string
+		ids, title string
+	}{
+		{Filter{}, nil, "hunf", "all ranges"},
+		{Filter{}, []string{"friendly", "hostile"}, "hf", "all ranges, only hostile, friendly"},
+		{near, []string{"hostile", "unknown"}, "h", "showing 0 to 40 nm, only hostile, unknown"},
+	} {
+		f, ids := c.filter.ShowOnly(c.kinds), ""
+		for _, contact := range f.Apply(list) {
+			ids += contact.ID
+		}
+		if ids != c.ids || f.String() != c.title {
+			t.Errorf("%v: got %s, %q", c.kinds, ids, f)
+		}
+	}
+	out := renderText(buildLines(list, Filter{}.ShowOnly([]string{"neutral"}), view{rows: 9}, "", ""))
+	if !strings.Contains(out, "only neutral  hidden: 3") || strings.Contains(out, "HOSTILE") {
+		t.Errorf("display:\n%s", out)
+	}
+	a := NewAnnouncer(nil, Filter{}.ShowOnly([]string{"neutral"}), nil)
+	if c, _, ok := a.next(list, time.Now()); !ok || c.ID != "n" {
+		t.Errorf("read out %q, which is not shown", c.ID)
+	}
+}

@@ -17,9 +17,15 @@ Windows or Linux, or in text mode where no window can be opened. A Lua script in
 
 The client address and port are set in DCS under Options > SPECIAL > Id_Bogy, where forwarding can also be turned off.
 
-Press `M` in the client for a menu that changes the port, range filter and speech while it runs, and shows its status (listening address, contacts, bad packets).
+If the window or terminal is wide enough, each kind (hostile, unknown, neutral, friendly) has its own column.
 
-Client options: `-port` (default 13303), `-listen` (default `0.0.0.0`, any PC; `127.0.0.1` accepts only this PC), `-range` (show or hide contacts by range, default all), `-speak` (read contacts aloud), `-voice male` or `-voice female` (choose the voice), `-speak-iff` (kinds of contact to read aloud, such as `hostile,unknown`), `-speak-update` (type of report: `realtime`, `change`, or an interval such as `30s`, the default), `-expire` (default `5s`), `-text` (use text mode), `-rows` (text mode only, default 20). Close the window to quit, or press Ctrl+C in text mode.
+If not all contacts fit, scroll with Up/Down (which also choose a contact), Page Up/Page Down, Home/End or the mouse wheel.
+
+To mark an unknown contact, choose it with Up/Down or a click, then press `H` (hostile), `N` (neutral), `F` (friendly) or `U` (unknown again).
+
+Press `M` in the client for a menu that changes the port, the contacts shown and speech while it runs, and shows its status (listening address and bad packets).
+
+Client options: `-port` (default 13303), `-listen` (default `0.0.0.0`, any PC; `127.0.0.1` accepts only this PC), `-range` (show or hide contacts by range, default all), `-show-iff` (kinds of contact to show, such as `hostile,unknown`, default all), `-speak` (read contacts aloud, only those shown), `-voice male` or `-voice female` (choose the voice), `-speak-iff` (kinds of contact to read aloud, such as `hostile,unknown`), `-speak-update` (type of report: `realtime`, `change`, or an interval such as `30s`, the default), `-expire` (default `5s`), `-text` (use text mode), `-rows` (text mode only, default 20). Close the window to quit, or press Ctrl+C in text mode.
 
 Contacts include aircraft your own sensors have not detected. IFF comes from DCS coalitions.
 

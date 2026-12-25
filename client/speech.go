@@ -58,9 +58,10 @@ type sayFunc func(ctx context.Context, text string) error
 type Announcer struct {
 	mu     sync.Mutex
 	say    sayFunc // nil while speech is off
-	filter RangeFilter
+	filter Filter
 	every  time.Duration     // between reports of the same contact, realtime or onChange
 	iffs   []string          // kinds of contact to read out; empty means all
+	view   view              // what the display has room for
 	spoken map[string]report // by contact ID
 	stop   func()            // cuts off what is being read out; nil if nothing is
 	err    error
@@ -72,7 +73,7 @@ type report struct {
 	at      time.Time
 }
 
-func NewAnnouncer(say sayFunc, filter RangeFilter, iffs []string) *Announcer {
+func NewAnnouncer(say sayFunc, filter Filter, iffs []string) *Announcer {
 	return &Announcer{say: say, filter: filter, iffs: iffs, every: defaultUpdate, spoken: map[string]report{}}
 }
 
@@ -90,7 +91,7 @@ func (a *Announcer) SetVoice(say sayFunc) {
 	}
 }
 
-func (a *Announcer) SetFilter(filter RangeFilter) {
+func (a *Announcer) SetFilter(filter Filter) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.filter = filter
@@ -101,6 +102,13 @@ func (a *Announcer) SetUpdate(every time.Duration) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.every = every
+}
+
+// SetView sets which contacts are on the display. The rest are not read out.
+func (a *Announcer) SetView(v view) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.view = v
 }
 
 func (a *Announcer) SetKinds(iffs []string) {
@@ -179,17 +187,20 @@ func (a *Announcer) Status() string {
 
 // next picks the contact to read out now, and tells whether it is an update.
 // New contacts come before updates. New contacts are read in the order given,
-// which is that of the table; updates start with the one that has waited longest. It also forgets lost contacts, but not those that only left
-// the chosen range: a contact flying along the limit would otherwise count as new
-// again and again.
+// which is that of the table; updates start with the one that has waited longest.
+// Contacts that are not on the display are skipped. It also forgets lost contacts,
+// but not those that only left the display: a contact flying along the range limit
+// would otherwise count as new again and again.
 func (a *Announcer) next(contacts []Contact, now time.Time) (best Contact, update, ok bool) {
 	present := map[string]bool{}
 	var bestAt time.Time
 	for _, c := range contacts {
 		present[c.ID] = true
+	}
+	for _, c := range a.view.visible(a.filter.Apply(contacts)) {
 		last, known := a.spoken[c.ID]
 		isUpdate := known && last.contact.IFF == c.IFF
-		if !a.filter.Allows(c) || (len(a.iffs) > 0 && !slices.Contains(a.iffs, c.IFF)) {
+		if len(a.iffs) > 0 && !slices.Contains(a.iffs, c.IFF) {
 			continue
 		}
 		if isUpdate && !hasUpdate(last, c, now, a.every) {

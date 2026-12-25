@@ -29,7 +29,7 @@ func TestPhrase(t *testing.T) {
 }
 
 func TestAnnouncerOrder(t *testing.T) {
-	a := NewAnnouncer(nil, RangeFilter{}, nil)
+	a := NewAnnouncer(nil, Filter{}, nil)
 	list := []Contact{{ID: "f", IFF: "friendly"}, {ID: "h1", IFF: "hostile"}, {ID: "u", IFF: "unknown"}, {ID: "h2", IFF: "hostile"}}
 	drain := func(cs []Contact) string {
 		var ids []string
@@ -57,7 +57,7 @@ func TestAnnouncerSpeaksOnceAndReportsFailure(t *testing.T) {
 	s := NewStore(time.Minute)
 	s.Update(Contact{ID: "1", Type: "Su-27", IFF: "hostile"}, time.Now())
 	said := make(chan string, 10)
-	go NewAnnouncer(func(_ context.Context, text string) error { said <- text; return nil }, RangeFilter{}, nil).Run(s)
+	go NewAnnouncer(func(_ context.Context, text string) error { said <- text; return nil }, Filter{}, nil).Run(s)
 	select {
 	case <-said:
 	case <-time.After(2 * time.Second):
@@ -69,7 +69,7 @@ func TestAnnouncerSpeaksOnceAndReportsFailure(t *testing.T) {
 	case <-time.After(700 * time.Millisecond):
 	}
 
-	bad := NewAnnouncer(func(context.Context, string) error { return errors.New("no\nsound") }, RangeFilter{}, nil)
+	bad := NewAnnouncer(func(context.Context, string) error { return errors.New("no\nsound") }, Filter{}, nil)
 	go bad.Run(s)
 	for end := time.Now().Add(2 * time.Second); bad.Status() != "voice failed: no sound"; time.Sleep(5 * time.Millisecond) {
 		if time.Now().After(end) {
@@ -123,7 +123,7 @@ func TestParseUpdate(t *testing.T) {
 
 func TestUpdateOrder(t *testing.T) {
 	t0 := time.Now()
-	a := NewAnnouncer(nil, RangeFilter{}, nil)
+	a := NewAnnouncer(nil, Filter{}, nil)
 	a.spoken["near"] = report{Contact{ID: "near", IFF: "hostile", Range: 20}, t0.Add(time.Second)}
 	a.spoken["far"] = report{Contact{ID: "far", IFF: "hostile", Range: 60}, t0}
 	list := []Contact{{ID: "near", IFF: "hostile", Range: 10}, {ID: "new", IFF: "friendly", Range: 30}, {ID: "far", IFF: "hostile", Range: 50}}
@@ -154,7 +154,7 @@ func TestSpeakIFF(t *testing.T) {
 			t.Errorf("%q: %v", text, err)
 			continue
 		}
-		a := NewAnnouncer(nil, RangeFilter{}, iffs)
+		a := NewAnnouncer(nil, Filter{}, iffs)
 		var ids []string
 		for c, _, ok := a.next(list, now); ok; c, _, ok = a.next(list, now) {
 			ids = append(ids, c.ID)
@@ -171,10 +171,33 @@ func TestSpeakIFF(t *testing.T) {
 	}
 }
 
+// Contacts behind "... and N more" are not on the display, so they are not read out.
+func TestSpeechStopsAtTheLastRow(t *testing.T) {
+	now := time.Now()
+	list := []Contact{{ID: "a", IFF: "neutral"}, {ID: "b", IFF: "hostile"}, {ID: "c", IFF: "unknown"}, {ID: "d", IFF: "hostile"}}
+	// Neutral has no row. Unknown has one, but is not read out.
+	a := NewAnnouncer(nil, Filter{}.ShowOnly([]string{"hostile", "unknown"}), []string{"hostile"})
+	read := func() (ids string) {
+		for c, _, ok := a.next(list, now); ok; c, _, ok = a.next(list, now) {
+			ids += c.ID
+			a.spoken[c.ID] = report{c, now}
+		}
+		return ids
+	}
+	a.SetView(view{rows: 2})
+	if got := read(); got != "b" {
+		t.Errorf("two rows: read %q", got)
+	}
+	a.SetView(view{rows: 3})
+	if got := read(); got != "d" {
+		t.Errorf("one more row: read %q", got)
+	}
+}
+
 // What is read out must be what the table shows.
 func TestSpeechMatchesDisplay(t *testing.T) {
 	c := Contact{Type: "MiG-29S", Bearing: 47.6, Range: 22.46, Altitude: 18519.6, IFF: "hostile", Coalition: "red"}
-	lines := buildLines([]Contact{c}, RangeFilter{}, 9, "", "")
+	lines := buildLines([]Contact{c}, Filter{}, view{rows: 9}, "", "")
 	row := lines[len(lines)-1]
 	want := strings.Fields(strings.ToLower(strings.ReplaceAll(row.text+row.tail, ",", "")))
 	said := strings.ReplaceAll(strings.ToLower(Phrase(c)), "0 4 8", "048")

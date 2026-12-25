@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"image/draw"
 	"time"
+	"unicode/utf8"
 
 	"golang.org/x/exp/shiny/screen"
 	"golang.org/x/image/font"
@@ -34,15 +35,16 @@ type refresh struct{}
 
 // runWindow shows the display in a window until the user closes it. An error
 // means that no window could be opened, for example without a desktop. opened is
-// called once the window exists. lines must return at most the given number of
-// contacts. press receives the keys for the menu.
-func runWindow(opened func(), lines func(maxRows int) []line, press func(rune)) error {
+// called once the window exists. columns gives the width needed to show the kinds
+// side by side, or 0. lines gets the width in characters and must return at most
+// maxRows contacts, one above the other. press receives the keys and the mouse wheel.
+func runWindow(opened func(), columns func() int, lines func(width, maxRows int) []line, press func(rune)) error {
 	var result error
-	driverMain(func(s screen.Screen) { result = windowLoop(s, opened, lines, press) })
+	driverMain(func(s screen.Screen) { result = windowLoop(s, opened, columns, lines, press) })
 	return result
 }
 
-func windowLoop(s screen.Screen, opened func(), lines func(int) []line, press func(rune)) error {
+func windowLoop(s screen.Screen, opened func(), columns func() int, lines func(int, int) []line, press func(rune)) error {
 	// The size asked for, until a size event gives the real one.
 	bounds := image.Point{X: 900, Y: 640}
 	w, err := s.NewWindow(&screen.NewWindowOptions{Width: bounds.X, Height: bounds.Y, Title: "id_bogy"})
@@ -91,6 +93,14 @@ func windowLoop(s screen.Screen, opened func(), lines func(int) []line, press fu
 			}
 			press(k)
 		case mouse.Event:
+			if e.Button == mouse.ButtonWheelUp {
+				press(keyWheelUp)
+				break
+			}
+			if e.Button == mouse.ButtonWheelDown {
+				press(keyWheelDown)
+				break
+			}
 			if e.Button != mouse.ButtonLeft || e.Direction != mouse.DirPress {
 				continue
 			}
@@ -111,7 +121,7 @@ func windowLoop(s screen.Screen, opened func(), lines func(int) []line, press fu
 				continue // try again at the next refresh
 			}
 		}
-		if err := p.paint(buf.RGBA(), lines); err != nil {
+		if err := p.paint(buf.RGBA(), columns(), lines); err != nil {
 			return err
 		}
 		w.Upload(image.Point{}, buf, buf.Bounds())
@@ -139,6 +149,14 @@ func windowKey(e key.Event) rune {
 		return keyEscape
 	case key.CodeDeleteBackspace:
 		return keyBackspace
+	case key.CodePageUp:
+		return keyPageUp
+	case key.CodePageDown:
+		return keyPageDown
+	case key.CodeHome:
+		return keyHome
+	case key.CodeEnd:
+		return keyEnd
 	}
 	return max(e.Rune, 0)
 }
@@ -153,7 +171,7 @@ type painter struct {
 	margin, lineHeight, advance int
 }
 
-func (p *painter) paint(dst *image.RGBA, lines func(maxRows int) []line) error {
+func (p *painter) paint(dst *image.RGBA, columns int, lines func(width, maxRows int) []line) error {
 	bounds := dst.Bounds()
 	if p.font == nil {
 		f, err := opentype.Parse(gomono.TTF)
@@ -164,7 +182,16 @@ func (p *painter) paint(dst *image.RGBA, lines func(maxRows int) []line) error {
 	}
 	// Characters are a whole number of pixels wide, which is 0.6 of the font size.
 	// Leave a margin of 2 characters each side.
-	advance := min(max(bounds.Dx()/(tableWidth+4), 5), 29)
+	// Show the kinds side by side if the text is still easy to read.
+	const readable = 9 // pixels per character
+	width := tableWidth
+	if columns > 0 && bounds.Dx()/(columns+4) >= readable {
+		width = columns
+	}
+	advance := min(max(bounds.Dx()/(width+4), 5), 29)
+	if width == columns {
+		width = bounds.Dx()/advance - 4 // room for longer names
+	}
 	size := float64(advance) / 0.6
 	if p.face == nil || size != p.size {
 		face, err := opentype.NewFace(p.font, &opentype.FaceOptions{Size: size, DPI: 72, Hinting: font.HintingFull})
@@ -180,19 +207,24 @@ func (p *painter) paint(dst *image.RGBA, lines func(maxRows int) []line) error {
 
 	draw.Draw(dst, bounds, image.NewUniform(windowBackground), image.Point{}, draw.Src)
 	d := font.Drawer{Dst: dst, Face: p.face}
-	p.shown, p.margin, p.lineHeight, p.advance = lines(rows), margin, lineHeight, advance
+	p.shown, p.margin, p.lineHeight, p.advance = lines(width, rows), margin, lineHeight, advance
 	y := margin/2 + int(size)
 	for i, l := range p.shown {
-		if l.selected {
-			bar := image.Rect(margin, p.top(i), margin+len(l.text)*advance, p.top(i+1))
-			draw.Draw(dst, bar, image.NewUniform(windowSelected), image.Point{}, draw.Src)
-		}
-		d.Dot = fixed.P(margin, y)
-		d.Src = image.NewUniform(windowText)
-		d.DrawString(l.text)
-		if l.tail != "" {
-			d.Src = image.NewUniform(windowColour[l.iff])
-			d.DrawString(l.tail)
+		x := margin
+		for _, l := range l.parts() {
+			text := utf8.RuneCountInString(l.text) * advance
+			if l.selected {
+				bar := image.Rect(x, p.top(i), x+text, p.top(i+1))
+				draw.Draw(dst, bar, image.NewUniform(windowSelected), image.Point{}, draw.Src)
+			}
+			d.Dot = fixed.P(x, y)
+			d.Src = image.NewUniform(windowText)
+			d.DrawString(l.text)
+			if l.tail != "" {
+				d.Src = image.NewUniform(windowColour[l.iff])
+				d.DrawString(l.tail)
+			}
+			x += l.width() * advance
 		}
 		y += lineHeight
 	}
@@ -208,7 +240,18 @@ func (p *painter) click(x, y int) {
 		return
 	}
 	i := (y - p.margin/2) / p.lineHeight
-	if i < len(p.shown) && p.shown[i].click != nil {
-		p.shown[i].click((x - p.margin) / p.advance)
+	if i >= len(p.shown) {
+		return
+	}
+	column := (x - p.margin) / p.advance
+	parts := p.shown[i].parts()
+	for n, l := range parts {
+		if column < l.width() || n == len(parts)-1 {
+			if l.click != nil {
+				l.click(column)
+			}
+			return
+		}
+		column -= l.width()
 	}
 }
